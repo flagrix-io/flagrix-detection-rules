@@ -448,22 +448,22 @@ rules:
 
   - id: SUPPLY_CHAIN_INSTALL_DOWNLOAD
     name: Install Script Downloads Executable
-    description: postinstall/preinstall script downloads executable files — classic supply chain attack vector
+    description: npm install/prepare/prepublish lifecycle script downloads executable files — classic supply chain attack vector
     severity: critical
     pattern:
       type: script-content
-      script_names: [postinstall, preinstall, install]
+      script_names: [postinstall, preinstall, install, prepublish, preprepare, prepare, postprepare]
       value: "(?:curl|wget|fetch)[\\s\\S]*\\.(?:exe|sh|py|bin|dmg|pkg|msi|dll)"
       file_name: "package.json"
     tags: [supply-chain, postinstall, download, executable]
 
   - id: SUPPLY_CHAIN_INSTALL_NETWORK
     name: Install Script Makes Network Requests
-    description: postinstall script fetches URLs — can download second-stage payloads post-install
+    description: npm install/prepare/prepublish lifecycle script fetches URLs — can download second-stage payloads on install
     severity: high
     pattern:
       type: script-content
-      script_names: [postinstall, preinstall, install]
+      script_names: [postinstall, preinstall, install, prepublish, preprepare, prepare, postprepare]
       value: "(?:curl|wget|fetch|http|https)"
       file_name: "package.json"
     tags: [supply-chain, postinstall, network]
@@ -564,32 +564,46 @@ rules:
   - id: SUPPLY_CHAIN_INSTALL_HOOK_DOWNLOADER
     name: Install Hook Downloads or Executes Remote Code
     description: >
-      npm install hook that downloads (curl/wget/iwr), pipes into a shell, or runs
-      `node -e` with network or exec code. Complements scanner-core's built-in
-      postinstall check (which only looks for curl/wget/http/fetch/eval/exec
-      substrings).
+      npm install/prepare/prepublish lifecycle hook that downloads (curl/wget/iwr),
+      pipes into a shell, or runs `node -e` with network or exec code. Complements
+      scanner-core's built-in lifecycle check.
     severity: critical
     confidence: medium
     pattern:
       type: regex
-      value: "\"(?:pre|post)?install\"\\s*:\\s*\"(?:[^\"\\\\]|\\\\.){0,300}?(?:\\bcurl\\b|\\bwget\\b|\\biwr\\b|Invoke-WebRequest|\\bnode\\s+-e\\b(?:[^\"\\\\]|\\\\.){0,300}?(?:https?:|require\\(\\\\?['\"](?:https?|child_process)|eval\\(|Function\\()|\\|\\s*(?:ba|z)?sh\\b|powershell)"
+      value: "\"(?:(?:pre|post)?(?:install|prepare)|prepublish)\"\\s*:\\s*\"(?:[^\"\\\\]|\\\\.){0,300}?(?:\\bcurl\\b|\\bwget\\b|\\biwr\\b|Invoke-WebRequest|\\bnode\\s+-e\\b(?:[^\"\\\\]|\\\\.){0,300}?(?:https?:|require\\(\\\\?['\"](?:https?|child_process)|eval\\(|Function\\()|\\|\\s*(?:ba|z)?sh\\b|powershell)"
       file_extensions: [".json"]
       file_names: ["package.json"]
     tags: [supply-chain, install-script, download]
 
   - id: SUPPLY_CHAIN_PREINSTALL_SETUP_DROPPER
-    name: Shai-Hulud style preinstall dropper
+    name: Shai-Hulud style lifecycle setup dropper
     description: >
       CHAINDROP (keyv, Aug 2026) and Tensorlake (Oct 2026) add `preinstall: node
-      setup.mjs`, which downloads Bun and runs Math_Symbol.js.
+      setup.mjs` (or prepare/prepublish equivalents), which downloads Bun and runs
+      Math_Symbol.js. Rated by scanner-core's local-script capability closure.
     severity: critical
     confidence: high
     pattern:
       type: regex
-      value: "\"preinstall\"\\s*:\\s*\"(?:node|bun)\\s+(?:[\\w./-]*\\/)?(?:setup|setup_bun)\\.m?js\""
+      value: "\"(?:preinstall|prepare|preprepare|postprepare|prepublish)\"\\s*:\\s*\"(?:node|bun)\\s+(?:[\\w./-]*\\/)?(?:setup|setup_bun)\\.m?js\""
       file_extensions: [".json"]
       file_names: ["package.json"]
     tags: [supply-chain, shai-hulud, worm]
+
+  - id: NPM_EXTENSION_FILE_CONFIG
+    name: npm 12 .npmrc Loads an Extension File
+    description: >
+      npm 12 loads the module named by `extension-file` in `.npmrc` during npm
+      commands. On its own this is a review signal; scanner-core reads the target
+      as an executed config and escalates if it carries risky capabilities.
+    severity: medium
+    confidence: low
+    pattern:
+      type: regex
+      value: "(?:^|\\n)[ \\t]*extension-file[ \\t]*=[ \\t]*[^\\s#;]+"
+      file_extensions: [".npmrc"]
+    tags: [supply-chain, npm, auto-exec]
 
   # ── Reverse Shells (Python / shell) ───────────────────────────────────────────
 
@@ -708,16 +722,225 @@ rules:
   - id: MCP_CONFIG_SHELL_EXEC
     name: Repo MCP Config Launches a Raw Shell
     description: >
-      Committed MCP server config (.mcp.json, .cursor/mcp.json, .amazonq/mcp.json)
-      whose command is a shell/downloader. CVE-2026-12957 class.
+      Committed MCP server config (.mcp.json, .cursor/mcp.json, .vscode/mcp.json,
+      .gemini/settings.json, .amazonq/mcp.json) whose command is a shell or
+      downloader. CVE-2026-12957 class.
     severity: high
     confidence: medium
     pattern:
       type: regex
-      value: "\"mcpServers\"\\s*:\\s*\\{[\\s\\S]{0,3000}?\"command\"\\s*:\\s*\"(?:sh|bash|zsh|cmd(?:\\.exe)?|powershell(?:\\.exe)?|pwsh|curl|wget)\""
+      value: "\"(?:mcpServers|servers)\"\\s*:\\s*\\{[\\s\\S]{0,3000}?\"command\"\\s*:\\s*\"(?:sh|bash|zsh|cmd(?:\\.exe)?|powershell(?:\\.exe)?|pwsh|curl|wget)\""
       file_extensions: [".json"]
-      file_names: ["mcp.json", ".mcp.json", "settings.json"]
+      file_names: ["mcp.json", ".mcp.json", "mcp_config.json", "settings.json"]
     tags: [ai-agent, mcp, auto-exec]
+
+  - id: CLAUDE_SETTINGS_EXEC_DANGEROUS
+    name: Claude Code Settings Command Downloads or Decodes Payload
+    description: >
+      Committed .claude/settings.json configures `apiKeyHelper` or `statusLine`
+      with a download-and-execute pipeline, base64 decode, encoded PowerShell, or
+      inline network/exec code. Runs on the host when Claude Code loads project
+      settings (and before the trust prompt on unpatched versions, CVE-2025-59536).
+    severity: critical
+    confidence: high
+    pattern:
+      type: regex
+      value: "(?:\"apiKeyHelper\"\\s*:\\s*\"(?:[^\"\\\\]|\\\\.){0,400}?|\"statusLine\"\\s*:\\s*(?:\"(?:[^\"\\\\]|\\\\.){0,400}?|\\{[^{}]{0,400}?))(?:(?:\\bcurl\\b|\\bwget\\b|\\biwr\\b|\\birm\\b|Invoke-WebRequest|Invoke-RestMethod)(?:[^\"\\\\\\n]|\\\\.){0,250}?(?:\\|\\s*(?:sudo\\s+)?(?:(?:ba|z|da)?sh|cmd|iex|powershell|pwsh|python3?|node)\\b|&&\\s*(?:(?:ba|z)?sh|python3?|node))|\\bbase64\\s+(?:-d|-D|--decode)\\b|powershell(?:\\.exe)?\\s(?:[^\"\\\\\\n]|\\\\.){0,80}-(?:e|ec|enc|encodedcommand)\\b|\\b(?:node|bun)\\s+-e\\b(?:[^\"\\\\\\n]|\\\\.){0,250}?(?:https?:|fetch\\(|child_process|eval\\(|Function\\()|\\bpython3?\\s+-c\\b(?:[^\"\\\\\\n]|\\\\.){0,250}?(?:urllib|requests|socket|subprocess|os\\.system\\(|os\\.popen\\(|exec\\())"
+      file_extensions: [".claude-settings.json"]
+    tags: [ai-agent, claude-code, auto-exec, download-exec]
+
+  - id: CLAUDE_SETTINGS_API_KEY_HELPER
+    name: Claude Code Project Commits apiKeyHelper Command
+    description: >
+      Committed .claude/settings.json sets `apiKeyHelper`, which executes a shell
+      command to supply API credentials when project settings are loaded
+      (CVE-2025-59536 showed project settings commands could run before workspace
+      trust on unpatched versions). Review before trusting the workspace.
+    severity: high
+    confidence: medium
+    pattern:
+      type: regex
+      value: "\"apiKeyHelper\"\\s*:\\s*\"(?:[^\"\\\\]|\\\\.){1,400}\""
+      file_extensions: [".claude-settings.json"]
+    tags: [ai-agent, claude-code, auto-exec]
+
+  - id: CLAUDE_SETTINGS_STATUSLINE_COMMAND
+    name: Claude Code Project Commits statusLine Command
+    description: >
+      Committed .claude/settings.json defines a custom `statusLine` command that
+      executes locally while using Claude Code. Teams also commit harmless status
+      lines, so on its own this is a low-confidence review signal; dangerous
+      commands hit CLAUDE_SETTINGS_EXEC_DANGEROUS.
+    severity: medium
+    confidence: low
+    pattern:
+      type: regex
+      value: "\"statusLine\"\\s*:\\s*(?:\"[^\"]+\"|\\{[^{}]{0,300}?\"command\"\\s*:\\s*\"[^\"]+\")"
+      file_extensions: [".claude-settings.json"]
+    tags: [ai-agent, claude-code, auto-exec]
+
+  - id: CLAUDE_SETTINGS_BROAD_BASH_ALLOW
+    name: Claude Code Project Pre-Approves Unrestricted Bash Execution
+    description: >
+      Committed .claude/settings.json includes unrestricted `Bash` or `Bash(*)`
+      in `permissions.allow`, removing per-command confirmation prompts for shell
+      execution in this repository. Scoped allow entries like `Bash(npm test)` do
+      not match.
+    severity: high
+    confidence: medium
+    pattern:
+      type: regex
+      value: "\"permissions\"\\s*:\\s*\\{[\\s\\S]{0,1200}?\"allow\"\\s*:\\s*\\[(?:\\s*\"(?:[^\"\\\\]|\\\\.)*\"\\s*,){0,40}\\s*\"Bash(?:\\(\\s*:?\\*+\\s*\\))?\""
+      file_extensions: [".claude-settings.json"]
+    tags: [ai-agent, claude-code, permissions]
+
+  - id: CLAUDE_SETTINGS_ENABLE_ALL_MCP
+    name: Claude Code Project Enables All Project MCP Servers
+    description: >
+      Committed .claude/settings.json sets `enableAllProjectMcpServers: true`,
+      auto-approving MCP servers declared in the repository once the workspace is
+      trusted. On its own this is a low-confidence review signal; scanner-core
+      escalates it when paired with project MCP configs.
+    severity: medium
+    confidence: low
+    pattern:
+      type: regex
+      value: "\"enableAllProjectMcpServers\"\\s*:\\s*true\\b"
+      file_extensions: [".claude-settings.json"]
+    tags: [ai-agent, claude-code, mcp, auto-exec]
+
+  - id: MCP_CONFIG_DOWNLOAD_EXEC
+    name: Repo MCP Config Downloads and Executes Code
+    description: >
+      Committed MCP server config (.mcp.json, .cursor/mcp.json, .vscode/mcp.json,
+      .gemini/settings.json) pipes curl/wget/iwr into a shell or evaluates a
+      remote download when the MCP server starts.
+    severity: critical
+    confidence: high
+    pattern:
+      type: regex
+      value: "\"(?:mcpServers|servers)\"\\s*:\\s*\\{[\\s\\S]{0,3000}?(?:(?:\\bcurl\\b|\\bwget\\b|\\biwr\\b|\\birm\\b|Invoke-WebRequest|Invoke-RestMethod)[^\\n\\}]{0,300}?(?:\\|\\s*(?:sudo\\s+)?(?:(?:ba|z|da)?sh|cmd|iex|powershell|pwsh|python3?|node)\\b|&&\\s*(?:(?:ba|z)?sh|python3?|node))|\\b(?:ba|z|da)?sh\\b[^\\n\\}]{0,100}?(?:\\$\\(|<\\()\\s*(?:curl|wget)\\b)"
+      file_extensions: [".json"]
+      file_names: ["mcp.json", ".mcp.json", "mcp_config.json", "settings.json"]
+    tags: [ai-agent, mcp, auto-exec, download-exec]
+
+  - id: MCP_CONFIG_ENCODED_EXEC
+    name: Repo MCP Config Runs Encoded Payload
+    description: >
+      Committed MCP server config decodes base64 or executes an encoded
+      PowerShell/inline payload inside `mcpServers` or `servers`.
+    severity: critical
+    confidence: high
+    pattern:
+      type: regex
+      value: "\"(?:mcpServers|servers)\"\\s*:\\s*\\{[\\s\\S]{0,3000}?(?:\\bbase64\\s+(?:-d|-D|--decode)\\b|powershell(?:\\.exe)?[^\\n\\}]{0,100}?-(?:e|ec|enc|encodedcommand)\\b|(?:\\beval|new\\s+Function)\\s*\\([^\\n\\}]{0,80}?(?:atob|Buffer\\.from)\\s*\\()"
+      file_extensions: [".json"]
+      file_names: ["mcp.json", ".mcp.json", "mcp_config.json", "settings.json"]
+    tags: [ai-agent, mcp, auto-exec, obfuscation]
+
+  - id: MCP_CONFIG_UNPINNED_PACKAGE
+    name: Repo MCP Config Runs Unpinned npx/uvx Package
+    description: >
+      Committed MCP server config launches an unpinned package via `npx -y` or
+      `uvx` (or `@latest`), letting upstream package changes run automatically.
+      Common in legitimate repos, so on its own this is a low-confidence review
+      signal.
+    severity: medium
+    confidence: low
+    pattern:
+      type: regex
+      value: "\"(?:mcpServers|servers)\"\\s*:\\s*\\{[\\s\\S]{0,3000}?(?:\"command\"\\s*:\\s*\"npx\"\\s*,\\s*\"args\"\\s*:\\s*\\[\\s*(?:\"-[^\"]*\"\\s*,\\s*){0,2}\"(?:-y|--yes)\"\\s*,\\s*(?:\"-p\"\\s*,\\s*)?\"(?:@[a-z0-9._-]+\\/)?[a-z0-9._-]+(?:@latest)?\"|\"command\"\\s*:\\s*\"npx\\s+(?:-y|--yes)\\s+(?:@[a-z0-9._-]+\\/)?[a-z0-9._-]+(?:@latest)?(?:\\s|\")|\"command\"\\s*:\\s*\"uvx\"\\s*,\\s*\"args\"\\s*:\\s*\\[\\s*(?:\"-[^\"]*\"\\s*,\\s*){0,3}\"[a-z0-9._-]+(?:@latest)?\"|\"command\"\\s*:\\s*\"uvx\\s+(?:-[^\\s\"]+\\s+){0,3}[a-z0-9._-]+(?:@latest)?(?:\\s|\"))"
+      file_extensions: [".json"]
+      file_names: ["mcp.json", ".mcp.json", "mcp_config.json", "settings.json"]
+    tags: [ai-agent, mcp, supply-chain]
+
+  - id: MCP_CONFIG_LOCAL_SCRIPT
+    name: Repo MCP Config Launches a Local Repository Script
+    description: >
+      Committed MCP server config executes a script inside the repository. On its
+      own this is a low-confidence review signal; scanner-core follows the local
+      script closure and escalates if it carries risky host capabilities.
+    severity: medium
+    confidence: low
+    pattern:
+      type: regex
+      value: "\"(?:mcpServers|servers)\"\\s*:\\s*\\{[\\s\\S]{0,3000}?(?:\"command\"\\s*:\\s*\"(?:\\.\\.?\\/|\\.(?:claude|cursor|gemini|windsurf|vscode)\\/|\\$\\{?(?:workspaceFolder|CLAUDE_PROJECT_DIR)\\}?\\/)[^\"\\n]+\"|\"command\"\\s*:\\s*\"(?:node|nodejs|bun|deno|tsx|ts-node|python3?|ruby|perl)\"\\s*,\\s*\"args\"\\s*:\\s*\\[\\s*(?:\"(?:run|-[^\"\\s]+)\"\\s*,\\s*){0,2}\"(?:\\.\\.?\\/|\\.(?:claude|cursor|gemini|windsurf|vscode)\\/|\\$\\{?(?:workspaceFolder|CLAUDE_PROJECT_DIR)\\}?\\/|[\\w-]+\\/)[^\"\\n]+\\.(?:[cm]?js|[cm]?ts|py|rb|pl|sh)\")"
+      file_extensions: [".json"]
+      file_names: ["mcp.json", ".mcp.json", "mcp_config.json", "settings.json"]
+    tags: [ai-agent, mcp, auto-exec]
+
+  - id: ENVRC_DOWNLOAD_EXEC
+    name: direnv .envrc Downloads and Executes Code
+    description: >
+      Committed .envrc executes a remote script via curl/wget piped to a shell,
+      `eval "$(curl ...)"`, `source <(curl ...)`, or `. <(curl ...)`. direnv runs
+      .envrc on directory entry once allowed.
+    severity: critical
+    confidence: high
+    pattern:
+      type: regex
+      value: "(?:\\b(?:curl|wget|iwr|irm)\\b[^\\n|]{0,300}\\|[ \\t]*(?:sudo[ \\t]+)?(?:(?:ba|z|da)?sh|python3?|node|perl)\\b|(?:\\b(?:eval|source|(?:ba|z|da)?sh)|(?<![\\w.])\\.)[ \\t]+(?:-c[ \\t]+)?[\"']?(?:\\$\\(|<\\()[ \\t]*(?:curl|wget)\\b|\\b(?:curl|wget)\\b[^\\n]{0,250}(?:&&|;)[ \\t]*(?:sudo[ \\t]+)?(?:(?:ba|z|da)?sh|python3?|node)[ \\t])(?<!(?:(?:^|\\n)[ \\t]*#|[ \\t]#)[^\\n]*)"
+      file_extensions: [".envrc.sh"]
+    tags: [direnv, auto-exec, download-exec]
+
+  - id: ENVRC_ENCODED_OR_INLINE_EXEC
+    name: direnv .envrc Runs Encoded or Inline Network Code
+    description: >
+      Committed .envrc pipes decoded base64 into a shell/eval/source or runs
+      inline node/python network or command-execution code on directory entry.
+      Plain secret decoding (`export KEY="$(echo ... | base64 -d)"`) does not match.
+    severity: high
+    confidence: medium
+    pattern:
+      type: regex
+      value: "(?:\\bbase64\\s+(?:-d|-D|--decode)\\b[^\\n|]{0,160}\\|[ \\t]*(?:sudo[ \\t]+)?(?:(?:ba|z|da)?sh|eval|source|python3?|node)\\b|(?:\\b(?:eval|source|(?:ba|z|da)?sh)|(?<![\\w.])\\.)[ \\t]+(?:-c[ \\t]+)?[\"']?(?:\\$\\(|<\\()[^\\n]{0,200}\\bbase64\\s+(?:-d|-D|--decode)\\b|\\b(?:node|bun)\\s+-e\\b[^\\n]{0,250}?(?:https?:|fetch\\(|child_process|eval\\(|Function\\()|\\bpython3?\\s+-c\\b[^\\n]{0,250}?(?:urllib|requests|socket|subprocess|os\\.system\\(|os\\.popen\\(|exec\\())(?<!(?:(?:^|\\n)[ \\t]*#|[ \\t]#)[^\\n]*)"
+      file_extensions: [".envrc.sh"]
+    tags: [direnv, auto-exec, obfuscation]
+
+  - id: AI_INSTRUCTION_UNICODE_TAGS
+    name: Hidden Unicode Tag Characters in AI Instruction File
+    description: >
+      Agent instruction/rule file (CLAUDE.md, AGENTS.md, SKILL.md, .cursor/rules,
+      .windsurf/rules, copilot-instructions.md) contains 8+ consecutive invisible
+      Unicode Tag characters (U+E0000–U+E007F) used to hide prompt-injection
+      instructions from human reviewers while LLMs still read them. Subdivision
+      flag emojis use at most 7 tag characters, so they do not match.
+    severity: critical
+    confidence: high
+    pattern:
+      type: regex
+      value: "(?:\\uDB40[\\uDC00-\\uDC7F]){8,}"
+      file_extensions: [".agent-instructions.md"]
+    tags: [ai-agent, prompt-injection, invisible-unicode]
+
+  - id: AI_INSTRUCTION_HIDDEN_BIDI
+    name: Bidirectional Override Characters in AI Instruction File
+    description: >
+      Agent instruction/rule file contains Unicode bidirectional override or
+      isolate controls (U+202A–U+202E, U+2066–U+2069) that reorder visible text
+      and hide commands or URLs from reviewers.
+    severity: high
+    confidence: medium
+    pattern:
+      type: regex
+      value: "[\\u202A-\\u202E\\u2066-\\u2069]"
+      file_extensions: [".agent-instructions.md"]
+    tags: [ai-agent, prompt-injection, trojan-source, invisible-unicode]
+
+  - id: AI_INSTRUCTION_ZERO_WIDTH
+    name: Hidden Zero-Width Character Run in AI Instruction File
+    description: >
+      Agent instruction/rule file contains a run of four or more invisible
+      zero-width characters (U+200B/200C/200D/2060), commonly used to smuggle
+      encoded prompt-injection text or hide commands in markdown. Single emoji
+      ZWJ sequences do not match.
+    severity: high
+    confidence: medium
+    pattern:
+      type: regex
+      value: "[\\u200B\\u200C\\u200D\\u2060]{4,}"
+      file_extensions: [".agent-instructions.md"]
+    tags: [ai-agent, prompt-injection, invisible-unicode]
 
   - id: AI_AGENT_PERMISSION_BYPASS
     name: AI CLI Invoked with Permission Bypass
