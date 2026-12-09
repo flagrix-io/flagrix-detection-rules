@@ -47,7 +47,7 @@ Together with the heuristics built into [scanner-core](https://github.com/flagri
 21. **Disguised files** — JavaScript posing as font files, suspicious hidden files
 22. **CI workflow abuse** — GitHub Actions steps that dump repository secrets
 23. **Container & devcontainer auto-execution** — devcontainer lifecycle commands that download and run code, container builds that execute disguised assets, compose services that mount the Docker socket or the host filesystem, drop isolation, or fetch their command from the network *(needs scanner-core ≥ 0.7, which reads these files)*
-24. **Git hook auto-execution** — install/prepare scripts that point `core.hooksPath` at a folder in the repo, and committed hooks (`.githooks/`, `.husky/`, or that folder) that download and run a script or invoke local repo scripts with risky capabilities *(needs scanner-core ≥ 0.10; local-script closure needs scanner-core ≥ 0.11)*
+24. **Git hook & config auto-execution** — install/prepare scripts that point `core.hooksPath` at a folder in the repo, committed hooks (`.githooks/`, `.husky/`, or that folder) that download and run a script or invoke local repo scripts with risky capabilities, and `.git/hooks/*` and `.git/config` directives in local folders and archives (`core.fsmonitor`, `core.sshCommand`, `core.hooksPath`, filters, `!` shell aliases) *(needs scanner-core ≥ 0.10; local-script closure needs ≥ 0.11; `.git/hooks/*` and `.git/config` inspection needs ≥ 0.12)*
 
 ## How Flagrix uses these rules
 
