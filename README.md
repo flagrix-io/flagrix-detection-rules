@@ -30,14 +30,14 @@ Together with the heuristics built into [scanner-core](https://github.com/flagri
 4. **Suspicious network** — Discord webhooks, Telegram tokens, Pastebin URLs, ngrok tunnels, URL shorteners, suspicious TLDs
 5. **Data exfiltration** — Clipboard access, cookie theft, keyloggers, environment variables sent to webhooks
 6. **Backdoors** — Reverse shells, RCE endpoints, dynamic require, hardcoded auth bypass
-7. **Supply chain attacks** — Install scripts that download or run code, preinstall droppers
+7. **Supply chain attacks** — Lifecycle scripts (`preinstall` through `prepare`) that download or run code, setup droppers, npm 12 extension files, and `allowScripts` policies that approve suspicious dependencies
 8. **Suspicious file access** — SSH/AWS credential reads, system files, browser password databases, macOS Keychain dumps
 9. **Crypto mining** — stratum+tcp, XMRig, cryptonight patterns
 10. **Code integrity** — Minified code in source repos, missing license/README, placeholder secrets, a Flask debugger exposed on all interfaces
 11. **Social engineering** — README urgency tactics, security bypass instructions, requests for wallet secrets
 12. **Non-English comments** — Share of comment text in other languages, shown for context only (it doesn't raise the verdict on its own)
 13. **User profile risk** — Account age, follower patterns, activity analysis
-14. **Editor & agent auto-execution** — VS Code `folderOpen` tasks, Claude Code hooks, MCP configs, hidden agent instructions *(needs scanner-core ≥ 0.4, which scans these files)*
+14. **Editor & agent auto-execution** — VS Code `folderOpen` tasks, Claude Code hooks and settings (`apiKeyHelper`, `statusLine`, broad `Bash` permissions, `enableAllProjectMcpServers`), project MCP configs, direnv `.envrc` files, and hidden instructions in agent rule files *(needs scanner-core ≥ 0.4; the settings, MCP and `.envrc` rules need ≥ 0.11)*
 15. **Loader tradecraft** — HTTP-response eval, `global['!']` markers, whitespace-padded config injection, GlassWorm invisible Unicode, blockchain dead drops
 16. **Worm & campaign IOCs** — Shai-Hulud / CHAINDROP droppers and artifacts, known 2026 C2 / payload hosts, request catchers
 17. **Paste-and-run lures** — encoded or hidden-window shell one-liners in READMEs and task files
@@ -47,7 +47,7 @@ Together with the heuristics built into [scanner-core](https://github.com/flagri
 21. **Disguised files** — JavaScript posing as font files, suspicious hidden files
 22. **CI workflow abuse** — GitHub Actions steps that dump repository secrets
 23. **Container & devcontainer auto-execution** — devcontainer lifecycle commands that download and run code, container builds that execute disguised assets, compose services that mount the Docker socket or the host filesystem, drop isolation, or fetch their command from the network *(needs scanner-core ≥ 0.7, which reads these files)*
-24. **Git hook auto-execution** — install scripts that point `core.hooksPath` at a folder in the repo, and committed hooks (`.githooks/`, `.husky/`, or that folder) that download and run a script *(needs scanner-core ≥ 0.10, which reads these files)*
+24. **Git hook auto-execution** — install/prepare scripts that point `core.hooksPath` at a folder in the repo, and committed hooks (`.githooks/`, `.husky/`, or that folder) that download and run a script or invoke local repo scripts with risky capabilities *(needs scanner-core ≥ 0.10; local-script closure needs scanner-core ≥ 0.11)*
 
 ## How Flagrix uses these rules
 
