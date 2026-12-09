@@ -19,6 +19,7 @@ jobs:
           node-version: 22
       - run: npm ci
       - run: npm run validate
+      - run: npm test
       - name: Build and compare with the committed signatures.json
         run: |
           cp signatures.json "$RUNNER_TEMP/committed-signatures.json"
