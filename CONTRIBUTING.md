@@ -78,9 +78,17 @@ keylogging when it also reads and stores or transmits pressed keys.
 npm install
 npm run build
 npm run validate
+npm test
 ```
 
-Both commands must pass without errors.
+All of them must pass without errors. `npm test` also times every rule on
+crafted inputs of up to 1M characters (`npm run timing` runs just that part).
+A rule fails if its time grows much faster than its input, or if one input
+takes over 3 seconds. The scanner runs rules over whole files of up to 1 MB,
+including in a browser tab, so a pattern that backtracks on a crafted line can
+stall a scan. Typical causes are a repeat scanned again from every place it
+could start (`a.*b` on a line of `a`s) and a look-behind back to the line start
+from every match (`(?<!#[^\n]*)` on a line of matches).
 
 ### 5. Submit your PR
 
