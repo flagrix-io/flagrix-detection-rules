@@ -750,8 +750,11 @@ rules:
       type: regex
       # 2026-12: The separators after `-e` are taken whole. Giving some back only
       # shortened the window, so the matches are the same, without one window scan
-      # per separator.
-      value: "node(?:\"\\s*,\\s*\"args\"\\s*:\\s*\\[\\s*\")?\\s*-e(?=([\\s\",]+))\\1(?:[^\"\\\\]|\\\\.){0,600}?(?:require\\(\\\\?['\"]https?\\\\?['\"]\\)|fetch\\()(?:[^\"\\\\]|\\\\.){0,600}?(?:new Function|eval\\()"
+      # per separator. The first window also stops at the next `node -e`, since a
+      # fetch after it matches from there with the same end. A match now starts at
+      # the nearest `node -e` before the fetch; the same files and lines match. A
+      # line of `node -e fetch(` took 5.4 s per MB.
+      value: "node(?:\"\\s*,\\s*\"args\"\\s*:\\s*\\[\\s*\")?\\s*-e(?=([\\s\",]+))\\1(?:(?!node\\s*-e[\\s\",])(?:[^\"\\\\]|\\\\.)){0,600}?(?:require\\(\\\\?['\"]https?\\\\?['\"]\\)|fetch\\()(?:[^\"\\\\]|\\\\.){0,600}?(?:new Function|eval\\()"
       file_extensions: [".json"]
     tags: [vscode, auto-exec, contagious-interview]
 
