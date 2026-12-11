@@ -148,6 +148,21 @@ const CASES: TestCase[] = [
     expected: ["GIT_CONFIG_SSH_COMMAND"],
   },
   {
+    name: "sshCommand that is only -F with a path ending in ssh",
+    input: "[core]\n\tsshCommand = -F/tmp/evil/ssh\n",
+    expected: ["GIT_CONFIG_SSH_COMMAND"],
+  },
+  {
+    name: "sshCommand that is only -F with a relative path ending in ssh",
+    input: "[core]\n\tsshCommand = -F./tools/ssh\n",
+    expected: ["GIT_CONFIG_SSH_COMMAND"],
+  },
+  {
+    name: "sshCommand that is only -F after a tab, path ending in ssh.exe",
+    input: "[core]\n\tsshCommand =\t-F/x/ssh.exe\n",
+    expected: ["GIT_CONFIG_SSH_COMMAND"],
+  },
+  {
     name: "sshCommand with benign -F /dev/null",
     input: "[core]\n\tsshCommand = ssh -F /dev/null -i ~/.ssh/id_ed25519\n",
     expected: [],
