@@ -26,8 +26,9 @@
  * pass the guard.
  *
  * A rule fails when:
- * - its time grows clearly faster than its input (over 4x per doubling, or
- *   25x from 8k to 100k or from 100k to 1M) and the run takes over 50 ms,
+ * - its time grows clearly faster than its input and the run takes over
+ *   50 ms: 25x from 100k to 1M, or, when the 1M run was not needed, over 4x
+ *   from 8k to 16k or 25x from 8k to 100k,
  * - a run is skipped or killed because it would take too long, or
  * - one run at 1M characters takes over MAX_1M_MS.
  * Exits 1 when any rule fails. `--only` times just the rules whose id
@@ -438,12 +439,17 @@ async function main() {
     r.ms1m = at(1_000_000)
     const worst = [...r.times].sort((a, b) => b.ms - a.ms)[0]
     r.worstShape = worst?.shape ?? r.probe?.worst ?? ""
+    // When the 1M run happened, its growth from 100k decides: the small runs
+    // are a few milliseconds, where a CI machine's noise can look like 2x
+    // growth (REVERSE_SHELL once measured 5.7 ms at 8k, 155 ms at 100k and
+    // then grew 5.7x to 1M). A super-linear rule is skipped at 1M or grows
+    // about 100x there.
     const superLinear =
       r.guard !== null ||
       r.skips.length > 0 ||
-      (r.ms16k > 50 && r.ms16k > 4 * r.ms8k) ||
-      (r.ms100k > 50 && r.ms100k > 25 * Math.max(r.ms8k, 0.05)) ||
-      (r.ms1m > 50 && r.ms1m > 25 * Math.max(r.ms100k, 0.05))
+      (r.ms1m > 0
+        ? r.ms1m > 50 && r.ms1m > 25 * Math.max(r.ms100k, 0.05)
+        : (r.ms16k > 50 && r.ms16k > 4 * r.ms8k) || (r.ms100k > 50 && r.ms100k > 25 * Math.max(r.ms8k, 0.05)))
     r.verdict = r.error ? "error" : superLinear ? "SUPER-LINEAR" : r.ms1m > MAX_1M_MS ? "SLOW" : "ok"
   }
   results.sort((a, b) => (a.verdict === b.verdict ? b.ms1m - a.ms1m : a.verdict === "ok" ? 1 : b.verdict === "ok" ? -1 : 0))
