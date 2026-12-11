@@ -22,7 +22,9 @@
  * line, and so is each start of them that ends at a word edge (`node -e
  * fetch(` from a full match): a check that looks back to the line start from
  * every match is quadratic on the first kind, and a window scanned again from
- * every opener is slow on the second.
+ * every opener is slow on the second. Each of these is also tried with a
+ * backslash in front (`\node -e fetch(`), since a window that reads `\n` as
+ * one escape pair can skip past a check meant to stop it at the next opener.
  *
  * Each pattern runs in its own child process, killed after 60 s. Every shape
  * runs at 8k characters. The slowest shapes, and every repeated real match,
@@ -413,12 +415,18 @@ export function buildShapes(source, flags) {
   // The start of a real match, repeated, keeps each opener's window busy
   // with the next opener: `node -e fetch(` repeated scans a 600-character
   // window from every `node -e` and every `fetch(` in it.
+  // Each one is also built with a backslash in front. A window that takes
+  // `\\.` as one escape pair takes `\n` from `\node -e`, so a check that stops
+  // the window at the next opener never sees that opener.
   const repeats = []
   const seenRepeat = new Set()
   const addRepeat = (pump) => {
-    if (pump.length === 0 || seenRepeat.has(pump)) return
-    seenRepeat.add(pump)
-    repeats.push({ prefix: "", pump, suffix: "", real: true })
+    if (pump.length === 0) return
+    for (const p of [pump, `\\${pump}`]) {
+      if (seenRepeat.has(p)) continue
+      seenRepeat.add(p)
+      repeats.push({ prefix: "", pump: p, suffix: "", real: true })
+    }
   }
   const skeletonMatches = skeletons.map((k) => k.skeleton)
   for (const text of sampleMatches(source, flags, [...prefixes, ...pumpList], skeletonMatches)) {
