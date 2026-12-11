@@ -40,7 +40,7 @@
  * `--only` times just the rules whose id matches. `--max-chars` stops at a
  * smaller size, for patterns known to be slow; growth is then not judged, so
  * only a skipped or killed run fails a rule. Runs as part of `npm test`;
- * about 40 s on a laptop.
+ * about 30 s on a laptop.
  */
 import { fork } from "node:child_process"
 import fs from "node:fs"
@@ -133,7 +133,6 @@ if (process.argv[2] === "--child") {
       send({ kind: "time", key: shape.key, shape: describe(shape), n: SCREEN, ms: base })
       let last = { n: SCREEN, ms: base, growth: Math.max(1, growth) }
       for (const n of SIZES) {
-        if (n > maxChars) break
         // Predict from the growth so far, assuming at least linear, and skip
         // a run that would likely pass the guard.
         const predicted = last.ms * Math.pow(n / last.n, last.growth)
@@ -142,6 +141,7 @@ if (process.argv[2] === "--child") {
           failed = true
           break
         }
+        if (n > maxChars) break
         send({ kind: "start", shape: describe(shape), n })
         // A run that looks too slow is retimed once and the faster kept, so a
         // garbage-collection pause doesn't read as growth.
