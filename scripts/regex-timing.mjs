@@ -26,11 +26,12 @@
  * backslash in front (`\node -e fetch(`), since a window that reads `\n` as
  * one escape pair can skip past a check meant to stop it at the next opener.
  *
- * Each pattern runs in its own child process, killed after 60 s. Every shape
- * runs at 8k characters. The slowest shapes, and every repeated real match,
- * run again at 32k, which shows how fast each one grows. The slowest at 32k
- * and the fastest-growing run at 100k and 1M, unless the growth seen so far
- * says a run would pass the guard.
+ * Each pattern runs in its own child process, killed after 60 s of wall-clock
+ * time. Times are the child's CPU time, so a busy machine doesn't read as
+ * growth. Every shape runs at 8k characters. The slowest shapes, and every
+ * repeated real match, run again at 32k, which shows how fast each one grows.
+ * The slowest at 32k and the fastest-growing run at 100k and 1M, unless the
+ * growth seen so far says a run would pass the guard.
  *
  * A rule fails when one of its shapes:
  * - takes over 50 ms at 1M characters and over 25x its own time at 100k
@@ -41,8 +42,8 @@
  * at 8k or 32k are noise on a CI machine. Exits 1 when any rule fails.
  * `--only` times just the rules whose id matches. `--max-chars` stops at a
  * smaller size, for patterns known to be slow; growth is then not judged, so
- * only a skipped or killed run fails a rule. Runs as part of `npm test`;
- * about 30 s on a laptop.
+ * only a skipped or killed run fails a rule. Runs as part of `npm test`:
+ * about 26 s on an 8-core laptop, about 60 s with 8 other busy processes.
  */
 import { fork } from "node:child_process"
 import fs from "node:fs"
@@ -91,12 +92,17 @@ if (process.argv[2] === "--child") {
       send({ kind: "error", message: String(error) })
       process.exit(0)
     }
+    // Times are this process's CPU time, not wall-clock time. A 1M run lasts
+    // longer than a scheduler slice, so on a busy machine wall-clock time
+    // also counts the time spent waiting for a CPU, and a linear rule read
+    // as 25-31x growth with 8 busy processes running.
     const timeOne = (shape, n) => {
       const input = makeInput(shape, n)
       const re = new RegExp(source, flags)
-      const start = performance.now()
+      const start = process.cpuUsage()
       run(re, input)
-      return performance.now() - start
+      const used = process.cpuUsage(start)
+      return (used.user + used.system) / 1000
     }
     // Probe every shape at 8k, keeping total probe time bounded.
     const probed = []
