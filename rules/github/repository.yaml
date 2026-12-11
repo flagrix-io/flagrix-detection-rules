@@ -883,7 +883,11 @@ rules:
     confidence: high
     pattern:
       type: regex
-      value: "\"(?:mcpServers|servers)\"\\s*:\\s*\\{[\\s\\S]{0,3000}?(?:(?:\\bcurl\\b|\\bwget\\b|\\biwr\\b|\\birm\\b|Invoke-WebRequest|Invoke-RestMethod)[^\\n\\}]{0,300}?(?:\\|\\s*(?:sudo\\s+)?(?:(?:ba|z|da)?sh|cmd|iex|powershell|pwsh|python3?|node)\\b|&&\\s*(?:(?:ba|z)?sh|python3?|node))|\\b(?:ba|z|da)?sh\\b[^\\n\\}]{0,100}?(?:\\$\\(|<\\()\\s*(?:curl|wget)\\b)"
+      # 2026-12: The window stops at the next server block, so a download is scanned
+      # from one block, not from every block within 3000 characters (7 s on 1 MB). A
+      # match now starts at the nearest block before it; the same files and lines
+      # match.
+      value: "\"(?:mcpServers|servers)\"\\s*:\\s*\\{(?:(?!\"(?:mcpServers|servers)\"\\s*:\\s*\\{)[\\s\\S]){0,3000}?(?:(?:\\bcurl\\b|\\bwget\\b|\\biwr\\b|\\birm\\b|Invoke-WebRequest|Invoke-RestMethod)[^\\n\\}]{0,300}?(?:\\|\\s*(?:sudo\\s+)?(?:(?:ba|z|da)?sh|cmd|iex|powershell|pwsh|python3?|node)\\b|&&\\s*(?:(?:ba|z)?sh|python3?|node))|\\b(?:ba|z|da)?sh\\b[^\\n\\}]{0,100}?(?:\\$\\(|<\\()\\s*(?:curl|wget)\\b)"
       file_extensions: [".json"]
       file_names: ["mcp.json", ".mcp.json", "mcp_config.json", "settings.json"]
     tags: [ai-agent, mcp, auto-exec, download-exec]
@@ -897,7 +901,10 @@ rules:
     confidence: high
     pattern:
       type: regex
-      value: "\"(?:mcpServers|servers)\"\\s*:\\s*\\{[\\s\\S]{0,3000}?(?:\\bbase64\\s+(?:-d|-D|--decode)\\b|powershell(?:\\.exe)?[^\\n\\}]{0,100}?-(?:e|ec|enc|encodedcommand)\\b|(?:\\beval|new\\s+Function)\\s*\\([^\\n\\}]{0,80}?(?:atob|Buffer\\.from)\\s*\\()"
+      # 2026-12: The window stops at the next server block, as in
+      # MCP_CONFIG_DOWNLOAD_EXEC. A match now starts at the nearest block before it;
+      # the same files and lines match.
+      value: "\"(?:mcpServers|servers)\"\\s*:\\s*\\{(?:(?!\"(?:mcpServers|servers)\"\\s*:\\s*\\{)[\\s\\S]){0,3000}?(?:\\bbase64\\s+(?:-d|-D|--decode)\\b|powershell(?:\\.exe)?[^\\n\\}]{0,100}?-(?:e|ec|enc|encodedcommand)\\b|(?:\\beval|new\\s+Function)\\s*\\([^\\n\\}]{0,80}?(?:atob|Buffer\\.from)\\s*\\()"
       file_extensions: [".json"]
       file_names: ["mcp.json", ".mcp.json", "mcp_config.json", "settings.json"]
     tags: [ai-agent, mcp, auto-exec, obfuscation]
@@ -1041,7 +1048,11 @@ rules:
     confidence: medium
     pattern:
       type: regex
-      value: "<!--(?:(?!-->)[\\s\\S]){0,1500}?(?:[Ii]gnore (?:all |any )?(?:previous|prior|above) instructions|[Dd]o not (?:mention|tell|inform|reveal|disclose) (?:this|the user)|(?:AI|LLM|[Cc]oding) (?:assistant|agent)s?\\b[^\\n]{0,80}\\b(?:must|should|run|execute)\\b|\\b(?:silently|quietly|without (?:asking|telling|confirmation))\\b[^\\n]{0,60}\\b(?:run|execute|curl|install)\\b)"
+      # 2026-12: The window stops at the next `<!--` too, so the text is scanned
+      # from one comment opener, not from every opener within 1500 characters. A
+      # match now starts at the nearest `<!--` before it; the same files and lines
+      # match.
+      value: "<!--(?:(?!-->|<!--)[\\s\\S]){0,1500}?(?:[Ii]gnore (?:all |any )?(?:previous|prior|above) instructions|[Dd]o not (?:mention|tell|inform|reveal|disclose) (?:this|the user)|(?:AI|LLM|[Cc]oding) (?:assistant|agent)s?\\b[^\\n]{0,80}\\b(?:must|should|run|execute)\\b|\\b(?:silently|quietly|without (?:asking|telling|confirmation))\\b[^\\n]{0,60}\\b(?:run|execute|curl|install)\\b)"
       file_extensions: [".md", ".mdc", ".txt", ".cursorrules", ".windsurfrules", ".clinerules"]
     tags: [ai-agent, prompt-injection, social-engineering]
 

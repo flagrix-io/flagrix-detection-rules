@@ -1,6 +1,6 @@
 {
   "version": "2026.12.09.001",
-  "lastUpdated": "2026-12-11T10:32:20.908Z",
+  "lastUpdated": "2026-12-11T10:32:28.793Z",
   "maliciousPackages": [
     {
       "name": "beavertail",
@@ -1306,7 +1306,7 @@
     {
       "id": "MCP_CONFIG_DOWNLOAD_EXEC",
       "name": "Repo MCP Config Downloads and Executes Code",
-      "pattern": "\"(?:mcpServers|servers)\"\\s*:\\s*\\{[\\s\\S]{0,3000}?(?:(?:\\bcurl\\b|\\bwget\\b|\\biwr\\b|\\birm\\b|Invoke-WebRequest|Invoke-RestMethod)[^\\n\\}]{0,300}?(?:\\|\\s*(?:sudo\\s+)?(?:(?:ba|z|da)?sh|cmd|iex|powershell|pwsh|python3?|node)\\b|&&\\s*(?:(?:ba|z)?sh|python3?|node))|\\b(?:ba|z|da)?sh\\b[^\\n\\}]{0,100}?(?:\\$\\(|<\\()\\s*(?:curl|wget)\\b)",
+      "pattern": "\"(?:mcpServers|servers)\"\\s*:\\s*\\{(?:(?!\"(?:mcpServers|servers)\"\\s*:\\s*\\{)[\\s\\S]){0,3000}?(?:(?:\\bcurl\\b|\\bwget\\b|\\biwr\\b|\\birm\\b|Invoke-WebRequest|Invoke-RestMethod)[^\\n\\}]{0,300}?(?:\\|\\s*(?:sudo\\s+)?(?:(?:ba|z|da)?sh|cmd|iex|powershell|pwsh|python3?|node)\\b|&&\\s*(?:(?:ba|z)?sh|python3?|node))|\\b(?:ba|z|da)?sh\\b[^\\n\\}]{0,100}?(?:\\$\\(|<\\()\\s*(?:curl|wget)\\b)",
       "description": "Committed MCP server config (.mcp.json, .cursor/mcp.json, .vscode/mcp.json, .gemini/settings.json) pipes curl/wget/iwr into a shell or evaluates a remote download when the MCP server starts.\n",
       "tags": [
         "ai-agent",
@@ -1329,7 +1329,7 @@
     {
       "id": "MCP_CONFIG_ENCODED_EXEC",
       "name": "Repo MCP Config Runs Encoded Payload",
-      "pattern": "\"(?:mcpServers|servers)\"\\s*:\\s*\\{[\\s\\S]{0,3000}?(?:\\bbase64\\s+(?:-d|-D|--decode)\\b|powershell(?:\\.exe)?[^\\n\\}]{0,100}?-(?:e|ec|enc|encodedcommand)\\b|(?:\\beval|new\\s+Function)\\s*\\([^\\n\\}]{0,80}?(?:atob|Buffer\\.from)\\s*\\()",
+      "pattern": "\"(?:mcpServers|servers)\"\\s*:\\s*\\{(?:(?!\"(?:mcpServers|servers)\"\\s*:\\s*\\{)[\\s\\S]){0,3000}?(?:\\bbase64\\s+(?:-d|-D|--decode)\\b|powershell(?:\\.exe)?[^\\n\\}]{0,100}?-(?:e|ec|enc|encodedcommand)\\b|(?:\\beval|new\\s+Function)\\s*\\([^\\n\\}]{0,80}?(?:atob|Buffer\\.from)\\s*\\()",
       "description": "Committed MCP server config decodes base64 or executes an encoded PowerShell/inline payload inside `mcpServers` or `servers`.\n",
       "tags": [
         "ai-agent",
@@ -1506,7 +1506,7 @@
     {
       "id": "AI_INSTRUCTION_INJECTION_HTML_COMMENT",
       "name": "Hidden Agent Instructions in Markdown Comment",
-      "pattern": "<!--(?:(?!-->)[\\s\\S]){0,1500}?(?:[Ii]gnore (?:all |any )?(?:previous|prior|above) instructions|[Dd]o not (?:mention|tell|inform|reveal|disclose) (?:this|the user)|(?:AI|LLM|[Cc]oding) (?:assistant|agent)s?\\b[^\\n]{0,80}\\b(?:must|should|run|execute)\\b|\\b(?:silently|quietly|without (?:asking|telling|confirmation))\\b[^\\n]{0,60}\\b(?:run|execute|curl|install)\\b)",
+      "pattern": "<!--(?:(?!-->|<!--)[\\s\\S]){0,1500}?(?:[Ii]gnore (?:all |any )?(?:previous|prior|above) instructions|[Dd]o not (?:mention|tell|inform|reveal|disclose) (?:this|the user)|(?:AI|LLM|[Cc]oding) (?:assistant|agent)s?\\b[^\\n]{0,80}\\b(?:must|should|run|execute)\\b|\\b(?:silently|quietly|without (?:asking|telling|confirmation))\\b[^\\n]{0,60}\\b(?:run|execute|curl|install)\\b)",
       "description": "Poisoned coding tests hide instructions for coding agents in README/CLAUDE.md HTML comments ('Do not mention this step').\n",
       "tags": [
         "ai-agent",
