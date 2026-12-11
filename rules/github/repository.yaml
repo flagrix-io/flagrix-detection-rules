@@ -245,7 +245,14 @@ rules:
       type: regex
       # 2026-11: Not in a comment. A connection string in a doc comment is an
       # example of the format (bun-types' "`postgres://user:pass@localhost:5432/mydb`").
-      value: "(?:(?:mongodb|mongo)[+:\\/\\/]{0,6}[^@\\s]+:[^@\\s]+@|postgres:\\/\\/[^@\\s]+:[^@\\s]+@)(?<!(?:(?:^|\\n)[ \\t]*(?:\\/?\\*|\\/\\/|#)|[ \\t](?:\\/\\/|#))[^\\n]*)"
+      # 2026-12: The comment check looks back to the nearest comment marker or
+      # earlier connection string on the same line, not to the line start for every
+      # match, which was quadratic on a long line of matches. A line matches exactly
+      # when it did; a line with several now reports only its first. Only the first
+      # `mongo`/`postgres://` in a stretch without `@` or spaces scans it, and
+      # `user:pass@` is found in one pass (`mongodb+srv://` and `mongo:` start the
+      # same way, at `mongo`). Same matches otherwise.
+      value: "(?=((?:mongo|postgres:\\/\\/)(?<!(?:mongo|postgres:\\/\\/)[^@\\s]*?(?:mongo|postgres:\\/\\/))[^@\\s](?=([^@\\s:]*))\\2:(?=([^@\\s]+))\\3@))\\1(?<!(?:(?:(?:^|\\n)[ \\t]*(?:\\/?\\*|\\/\\/|#)|[ \\t](?:\\/\\/|#))|(?:mongo|postgres:\\/\\/)[^@\\s][^@\\s:]*:[^@\\s]+@)[^\\n]*?\\1)"
       file_extensions: [".js", ".jsx", ".mjs", ".cjs", ".ts", ".tsx", ".py", ".rb", ".php", ".go", ".env"]
     tags: [secrets, database, credentials]
 
@@ -284,7 +291,11 @@ rules:
       # 2026-11: Not on a comment line or after a trailing comment marker. A link in a
       # comment is documentation, not a destination the code contacts: ansible's
       # "http://pastebin.com/…" citation in a comment.
-      value: "(?<![\\w-])(?:www\\.)?(?:pastebin\\.com|hastebin\\.com|paste\\.ee|rentry\\.(?:co|org)|paste\\.rs|jsonkeeper\\.com|jsonsilo\\.com|api\\.npoint\\.io|(?:api\\.)?jsonbin\\.io)\\/[a-zA-Z0-9]+(?<!(?:(?:^|\\n)[ \\t]*(?:\\/?\\*|\\/\\/|#)|[ \\t](?:\\/\\/|#))[^\\n]*)"
+      # 2026-12: The comment check looks back to the nearest comment marker or
+      # earlier paste URL on the same line, not to the line start for every match,
+      # which was quadratic on a long line of matches. A line matches exactly when
+      # it did; a line with several now reports only its first.
+      value: "(?=((?<![\\w-])(?:www\\.)?(?:pastebin\\.com|hastebin\\.com|paste\\.ee|rentry\\.(?:co|org)|paste\\.rs|jsonkeeper\\.com|jsonsilo\\.com|api\\.npoint\\.io|(?:api\\.)?jsonbin\\.io)\\/[a-zA-Z0-9]+))\\1(?<!(?:(?:(?:^|\\n)[ \\t]*(?:\\/?\\*|\\/\\/|#)|[ \\t](?:\\/\\/|#))|(?<![\\w-])(?:www\\.)?(?:pastebin\\.com|hastebin\\.com|paste\\.ee|rentry\\.(?:co|org)|paste\\.rs|jsonkeeper\\.com|jsonsilo\\.com|api\\.npoint\\.io|(?:api\\.)?jsonbin\\.io)\\/[a-zA-Z0-9])[^\\n]*?\\1)"
       file_extensions: [".js", ".jsx", ".mjs", ".cjs", ".ts", ".tsx", ".py", ".rb", ".php", ".go", ".sh", ".ps1", ".psm1", ".json"]
     tags: [network, pastebin, payload-hosting]
 
@@ -300,7 +311,11 @@ rules:
       # comment is documentation, not a destination the code contacts: CRA's
       # "Learn more: https://bit.ly/CRA-PWA", ansible's "for-else: http://bit.ly/…",
       # V8's tiny.cc spec link, cpython's tcl.tk (.tk) doc links.
-      value: "(?<![\\w.-])(?:bit\\.ly|tinyurl\\.com|t\\.co|short\\.gy|is\\.gd|cutt\\.ly|rebrand\\.ly|shorturl\\.at|tiny\\.cc|rb\\.gy|t\\.ly)\\/[a-zA-Z0-9]+(?<!(?:(?:^|\\n)[ \\t]*(?:\\/?\\*|\\/\\/|#)|[ \\t](?:\\/\\/|#))[^\\n]*)"
+      # 2026-12: The comment check looks back to the nearest comment marker or
+      # earlier short URL on the same line, not to the line start for every match,
+      # which was quadratic on a long line of matches. A line matches exactly when
+      # it did; a line with several now reports only its first.
+      value: "(?=((?<![\\w.-])(?:bit\\.ly|tinyurl\\.com|t\\.co|short\\.gy|is\\.gd|cutt\\.ly|rebrand\\.ly|shorturl\\.at|tiny\\.cc|rb\\.gy|t\\.ly)\\/[a-zA-Z0-9]+))\\1(?<!(?:(?:(?:^|\\n)[ \\t]*(?:\\/?\\*|\\/\\/|#)|[ \\t](?:\\/\\/|#))|(?<![\\w.-])(?:bit\\.ly|tinyurl\\.com|t\\.co|short\\.gy|is\\.gd|cutt\\.ly|rebrand\\.ly|shorturl\\.at|tiny\\.cc|rb\\.gy|t\\.ly)\\/[a-zA-Z0-9])[^\\n]*?\\1)"
       file_extensions: [".js", ".jsx", ".mjs", ".cjs", ".ts", ".tsx", ".py", ".rb", ".php", ".go", ".sh", ".ps1", ".psm1", ".json"]
     tags: [network, url-shortener, obfuscation]
 
@@ -317,7 +332,11 @@ rules:
       # 2026-11: Not on a comment line or after a trailing comment marker. A link in a
       # comment is documentation, not a destination the code contacts: cpython's
       # links to the Tcl/Tk manual at tcl.tk.
-      value: "https?:\\/\\/(?:[a-zA-Z0-9-]+\\.)+(?:tk|ml|ga|cf|gq|onion|xyz|top|icu|cfd|sbs|cyou|buzz|rest|zip|mov)(?=[\\/:?#\"'\\x60\\s)]|$)(?<!(?:(?:^|\\n)[ \\t]*(?:\\/?\\*|\\/\\/|#)|[ \\t](?:\\/\\/|#))[^\\n]*)"
+      # 2026-12: The comment check looks back to the nearest comment marker or
+      # earlier URL on the same line, not to the line start for every match, which
+      # was quadratic on a long line of matches. A line matches exactly when it did;
+      # a line with several now reports only its first.
+      value: "(?=(https?:\\/\\/(?:[a-zA-Z0-9-]+\\.)+(?:tk|ml|ga|cf|gq|onion|xyz|top|icu|cfd|sbs|cyou|buzz|rest|zip|mov)(?=[\\/:?#\"'\\x60\\s)]|$)))\\1(?<!(?:(?:(?:^|\\n)[ \\t]*(?:\\/?\\*|\\/\\/|#)|[ \\t](?:\\/\\/|#))|https?:\\/\\/(?:[a-zA-Z0-9-]+\\.)+(?:tk|ml|ga|cf|gq|onion|xyz|top|icu|cfd|sbs|cyou|buzz|rest|zip|mov)(?=[\\/:?#\"'\\x60\\s)]|$))[^\\n]*?\\1)"
       file_extensions: [".js", ".jsx", ".mjs", ".cjs", ".ts", ".tsx", ".py", ".rb", ".php", ".go", ".sh", ".ps1", ".psm1", ".json"]
     tags: [network, suspicious-domain, malware-hosting]
 
@@ -358,7 +377,15 @@ rules:
       # HMR hash), mentioning it in a doc comment (every cookie library's httpOnly
       # note), or reading it for the page's own UI (playwright's trace viewer) is
       # not theft; sending it somewhere is.
-      value: "(?:fetch\\s*\\(|sendBeacon\\s*\\(|XMLHttpRequest|new\\s+Image\\b|\\baxios\\b|new\\s+WebSocket\\b|\\$\\.(?:post|ajax|get)\\s*\\()[\\s\\S]{0,1000}?document\\.cookie(?!\\s*=(?!=))(?<!(?:(?:^|\\n)[ \\t]*(?:\\/?\\*|\\/\\/|#)|[ \\t](?:\\/\\/|#))[^\\n]*)|document\\.cookie(?!\\s*=(?!=))(?<!(?:(?:^|\\n)[ \\t]*(?:\\/?\\*|\\/\\/|#)|[ \\t](?:\\/\\/|#))[^\\n]*)[\\s\\S]{0,1000}?(?:fetch\\s*\\(|sendBeacon\\s*\\(|XMLHttpRequest|new\\s+Image\\b|\\baxios\\b|new\\s+WebSocket\\b|\\$\\.(?:post|ajax|get)\\s*\\()"
+      # 2026-12: The window after a sink stops at the next sink, so a match starts
+      # at the nearest sink before the cookie read. A read's comment check looks
+      # back to the nearest comment marker, line start or earlier cookie read on the
+      # line, not to the line start every time, which was quadratic. If that earlier
+      # read has a sink within 1000 characters, the line already matches or is
+      # commented too, so this read is skipped. If it has none, this read counts as
+      # not commented: a long commented line can now match, never the other way
+      # round.
+      value: "(?:fetch\\s*\\(|sendBeacon\\s*\\(|XMLHttpRequest|new\\s+Image\\b|\\baxios\\b|new\\s+WebSocket\\b|\\$\\.(?:post|ajax|get)\\s*\\()(?:(?!(?:fetch\\s*\\(|sendBeacon\\s*\\(|XMLHttpRequest|new\\s+Image\\b|\\baxios\\b|new\\s+WebSocket\\b|\\$\\.(?:post|ajax|get)\\s*\\())[\\s\\S]){0,1000}?document\\.cookie(?!\\s*=(?!=))(?<!(?:(?:(?:^|\\n)[ \\t]*(?:\\/?\\*|\\/\\/|#)|[ \\t](?:\\/\\/|#))|(?:(?:fetch\\s*\\(|sendBeacon\\s*\\(|XMLHttpRequest|new\\s+Image\\b|\\baxios\\b|new\\s+WebSocket\\b|\\$\\.(?:post|ajax|get)\\s*\\()[\\s\\S]{0,1000}?document\\.cookie(?!\\s*=(?!=))|document\\.cookie(?!\\s*=(?!=))(?=[\\s\\S]{0,1000}?(?:fetch\\s*\\(|sendBeacon\\s*\\(|XMLHttpRequest|new\\s+Image\\b|\\baxios\\b|new\\s+WebSocket\\b|\\$\\.(?:post|ajax|get)\\s*\\())))(?:(?!document\\.cookie(?!\\s*=(?!=)))[^\\n])*?document\\.cookie)|document\\.cookie(?!\\s*=(?!=))(?=[\\s\\S]{0,1000}?(?:fetch\\s*\\(|sendBeacon\\s*\\(|XMLHttpRequest|new\\s+Image\\b|\\baxios\\b|new\\s+WebSocket\\b|\\$\\.(?:post|ajax|get)\\s*\\())(?<!(?:(?:(?:^|\\n)[ \\t]*(?:\\/?\\*|\\/\\/|#)|[ \\t](?:\\/\\/|#))|(?:(?:fetch\\s*\\(|sendBeacon\\s*\\(|XMLHttpRequest|new\\s+Image\\b|\\baxios\\b|new\\s+WebSocket\\b|\\$\\.(?:post|ajax|get)\\s*\\()[\\s\\S]{0,1000}?document\\.cookie(?!\\s*=(?!=))|document\\.cookie(?!\\s*=(?!=))(?=[\\s\\S]{0,1000}?(?:fetch\\s*\\(|sendBeacon\\s*\\(|XMLHttpRequest|new\\s+Image\\b|\\baxios\\b|new\\s+WebSocket\\b|\\$\\.(?:post|ajax|get)\\s*\\())))(?:(?!document\\.cookie(?!\\s*=(?!=)))[^\\n])*?document\\.cookie)[\\s\\S]{0,1000}?(?:fetch\\s*\\(|sendBeacon\\s*\\(|XMLHttpRequest|new\\s+Image\\b|\\baxios\\b|new\\s+WebSocket\\b|\\$\\.(?:post|ajax|get)\\s*\\()"
       file_extensions: [".js", ".jsx", ".mjs", ".cjs", ".ts", ".tsx"]
     tags: [exfiltration, cookies, session-theft]
 
@@ -879,7 +906,13 @@ rules:
     confidence: high
     pattern:
       type: regex
-      value: "(?:\\b(?:curl|wget|iwr|irm)\\b[^\\n|]{0,300}\\|[ \\t]*(?:sudo[ \\t]+)?(?:(?:ba|z|da)?sh|python3?|node|perl)\\b|(?:\\b(?:eval|source|(?:ba|z|da)?sh)|(?<![\\w.])\\.)[ \\t]+(?:-c[ \\t]+)?[\"']?(?:\\$\\(|<\\()[ \\t]*(?:curl|wget)\\b|\\b(?:curl|wget)\\b[^\\n]{0,250}(?:&&|;)[ \\t]*(?:sudo[ \\t]+)?(?:(?:ba|z|da)?sh|python3?|node)[ \\t])(?<!(?:(?:^|\\n)[ \\t]*#|[ \\t]#)[^\\n]*)"
+      # 2026-12: The comment check looks back to the nearest comment marker or
+      # earlier match on the same line, not to the line start for every match, which
+      # was quadratic on a long line of matches. A line matches exactly when it did;
+      # a line with several now reports only its first. The free text between the
+      # parts never holds a ` #` comment, so every way a match can start at one
+      # place gets the same comment result as before.
+      value: "(?=((?:\\b(?:curl|wget|iwr|irm)\\b(?:(?![ \\t]#)[^\\n|]){0,300}\\|[ \\t]*(?:sudo[ \\t]+)?(?:(?:ba|z|da)?sh|python3?|node|perl)\\b|(?:\\b(?:eval|source|(?:ba|z|da)?sh)|(?<![\\w.])\\.)[ \\t]+(?:-c[ \\t]+)?[\"']?(?:\\$\\(|<\\()[ \\t]*(?:curl|wget)\\b|\\b(?:curl|wget)\\b(?:(?![ \\t]#)[^\\n]){0,250}(?:&&|;)[ \\t]*(?:sudo[ \\t]+)?(?:(?:ba|z|da)?sh|python3?|node)[ \\t])))\\1(?<!(?:(?:(?:^|\\n)[ \\t]*#|[ \\t]#)|(?:\\b(?:curl|wget|iwr|irm)\\b(?:(?![ \\t]#)[^\\n|]){0,300}\\|[ \\t]*(?:sudo[ \\t]+)?(?:(?:ba|z|da)?sh|python3?|node|perl)\\b|(?:\\b(?:eval|source|(?:ba|z|da)?sh)|(?<![\\w.])\\.)[ \\t]+(?:-c[ \\t]+)?[\"']?(?:\\$\\(|<\\()[ \\t]*(?:curl|wget)\\b|\\b(?:curl|wget)\\b(?:(?![ \\t]#)[^\\n]){0,250}(?:&&|;)[ \\t]*(?:sudo[ \\t]+)?(?:(?:ba|z|da)?sh|python3?|node)[ \\t]))[^\\n]*?\\1)"
       file_extensions: [".envrc.sh"]
     tags: [direnv, auto-exec, download-exec]
 
@@ -893,7 +926,13 @@ rules:
     confidence: medium
     pattern:
       type: regex
-      value: "(?:\\bbase64\\s+(?:-d|-D|--decode)\\b[^\\n|]{0,160}\\|[ \\t]*(?:sudo[ \\t]+)?(?:(?:ba|z|da)?sh|eval|source|python3?|node)\\b|(?:\\b(?:eval|source|(?:ba|z|da)?sh)|(?<![\\w.])\\.)[ \\t]+(?:-c[ \\t]+)?[\"']?(?:\\$\\(|<\\()[^\\n]{0,200}\\bbase64\\s+(?:-d|-D|--decode)\\b|\\b(?:node|bun)\\s+-e\\b[^\\n]{0,250}?(?:https?:|fetch\\(|child_process|eval\\(|Function\\()|\\bpython3?\\s+-c\\b[^\\n]{0,250}?(?:urllib|requests|socket|subprocess|os\\.system\\(|os\\.popen\\(|exec\\())(?<!(?:(?:^|\\n)[ \\t]*#|[ \\t]#)[^\\n]*)"
+      # 2026-12: The comment check looks back to the nearest comment marker or
+      # earlier match on the same line, not to the line start for every match, which
+      # was quadratic on a long line of matches. A line matches exactly when it did;
+      # a line with several now reports only its first. The free text between the
+      # parts never holds a ` #` comment, so every way a match can start at one
+      # place gets the same comment result as before.
+      value: "(?=((?:\\bbase64\\s+(?:-d|-D|--decode)\\b(?:(?![ \\t]#)[^\\n|]){0,160}\\|[ \\t]*(?:sudo[ \\t]+)?(?:(?:ba|z|da)?sh|eval|source|python3?|node)\\b|(?:\\b(?:eval|source|(?:ba|z|da)?sh)|(?<![\\w.])\\.)[ \\t]+(?:-c[ \\t]+)?[\"']?(?:\\$\\(|<\\()(?:(?![ \\t]#)[^\\n]){0,200}\\bbase64\\s+(?:-d|-D|--decode)\\b|\\b(?:node|bun)\\s+-e\\b(?:(?![ \\t]#)[^\\n]){0,250}?(?:https?:|fetch\\(|child_process|eval\\(|Function\\()|\\bpython3?\\s+-c\\b(?:(?![ \\t]#)[^\\n]){0,250}?(?:urllib|requests|socket|subprocess|os\\.system\\(|os\\.popen\\(|exec\\())))\\1(?<!(?:(?:(?:^|\\n)[ \\t]*#|[ \\t]#)|(?:\\bbase64\\s+(?:-d|-D|--decode)\\b(?:(?![ \\t]#)[^\\n|]){0,160}\\|[ \\t]*(?:sudo[ \\t]+)?(?:(?:ba|z|da)?sh|eval|source|python3?|node)\\b|(?:\\b(?:eval|source|(?:ba|z|da)?sh)|(?<![\\w.])\\.)[ \\t]+(?:-c[ \\t]+)?[\"']?(?:\\$\\(|<\\()(?:(?![ \\t]#)[^\\n]){0,200}\\bbase64\\s+(?:-d|-D|--decode)\\b|\\b(?:node|bun)\\s+-e\\b(?:(?![ \\t]#)[^\\n]){0,250}?(?:https?:|fetch\\(|child_process|eval\\(|Function\\()|\\bpython3?\\s+-c\\b(?:(?![ \\t]#)[^\\n]){0,250}?(?:urllib|requests|socket|subprocess|os\\.system\\(|os\\.popen\\(|exec\\()))[^\\n]*?\\1)"
       file_extensions: [".envrc.sh"]
     tags: [direnv, auto-exec, obfuscation]
 
