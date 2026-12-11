@@ -753,8 +753,10 @@ rules:
       # per separator. The first window also stops at the next `node -e`, since a
       # fetch after it matches from there with the same end. A match now starts at
       # the nearest `node -e` before the fetch; the same files and lines match. A
-      # line of `node -e fetch(` took 5.4 s per MB.
-      value: "node(?:\"\\s*,\\s*\"args\"\\s*:\\s*\\[\\s*\")?\\s*-e(?=([\\s\",]+))\\1(?:(?!node\\s*-e[\\s\",])(?:[^\"\\\\]|\\\\.)){0,600}?(?:require\\(\\\\?['\"]https?\\\\?['\"]\\)|fetch\\()(?:[^\"\\\\]|\\\\.){0,600}?(?:new Function|eval\\()"
+      # line of `node -e fetch(` took 5.4 s per MB. A backslash in the window
+      # can't take the `n` of a `node -e` either: as `\n` it hid the next opener,
+      # and a line of `\node -e fetch(` took 5.4 s per MB again.
+      value: "node(?:\"\\s*,\\s*\"args\"\\s*:\\s*\\[\\s*\")?\\s*-e(?=([\\s\",]+))\\1(?:(?!node\\s*-e[\\s\",])(?:[^\"\\\\]|\\\\(?!node\\s*-e[\\s\",]).)){0,600}?(?:require\\(\\\\?['\"]https?\\\\?['\"]\\)|fetch\\()(?:[^\"\\\\]|\\\\.){0,600}?(?:new Function|eval\\()"
       file_extensions: [".json"]
     tags: [vscode, auto-exec, contagious-interview]
 

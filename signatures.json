@@ -1,6 +1,6 @@
 {
   "version": "2026.12.09.001",
-  "lastUpdated": "2026-12-11T11:23:20.546Z",
+  "lastUpdated": "2026-12-11T15:06:49.316Z",
   "maliciousPackages": [
     {
       "name": "beavertail",
@@ -1147,7 +1147,7 @@
     {
       "id": "CONFIG_NODE_INLINE_FETCH_EXEC",
       "name": "Inline node -e Fetch-and-Execute in Config",
-      "pattern": "node(?:\"\\s*,\\s*\"args\"\\s*:\\s*\\[\\s*\")?\\s*-e(?=([\\s\",]+))\\1(?:(?!node\\s*-e[\\s\",])(?:[^\"\\\\]|\\\\.)){0,600}?(?:require\\(\\\\?['\"]https?\\\\?['\"]\\)|fetch\\()(?:[^\"\\\\]|\\\\.){0,600}?(?:new Function|eval\\()",
+      "pattern": "node(?:\"\\s*,\\s*\"args\"\\s*:\\s*\\[\\s*\")?\\s*-e(?=([\\s\",]+))\\1(?:(?!node\\s*-e[\\s\",])(?:[^\"\\\\]|\\\\(?!node\\s*-e[\\s\",]).)){0,600}?(?:require\\(\\\\?['\"]https?\\\\?['\"]\\)|fetch\\()(?:[^\"\\\\]|\\\\.){0,600}?(?:new Function|eval\\()",
       "description": "node -e variant: inline https.get of a JSON-store URL, then new Function(...) on the result.\n",
       "tags": [
         "vscode",
