@@ -21,6 +21,15 @@ function loadYaml<T>(relPath: string): T {
   return yaml.load(content) as T
 }
 
+// YAML block scalars written with `>` or `|` keep a trailing newline, and
+// consumers show finding text as-is. Strip trailing whitespace from every
+// human-facing text field so a missing `-` in the YAML can't ship.
+function text(value: string): string
+function text(value: string | undefined): string | undefined
+function text(value: string | undefined): string | undefined {
+  return typeof value === "string" ? value.trimEnd() : value
+}
+
 interface MaliciousPackage {
   name: string
   severity: string
@@ -108,7 +117,7 @@ function loadMaliciousPackages(): MaliciousPackage[] {
       source: pkg.source,
       version: pkg.version,
       versions: pkg.versions,
-      description: pkg.description,
+      description: text(pkg.description),
     })
   }
 
@@ -120,7 +129,7 @@ function loadMaliciousPackages(): MaliciousPackage[] {
       name: pkg.name,
       severity: pkg.severity,
       source: pkg.source,
-      description: pkg.description,
+      description: text(pkg.description),
     })
   }
 
@@ -171,9 +180,9 @@ function loadYaraRules(): YaraRule[] {
     if (pattern) {
       rules.push({
         id: rule.id,
-        name: rule.name,
+        name: text(rule.name),
         pattern,
-        description: rule.description,
+        description: text(rule.description),
         tags: rule.tags,
         severity: rule.severity,
         ...(rule.confidence ? { confidence: rule.confidence } : {}),
@@ -198,9 +207,9 @@ function loadYaraRules(): YaraRule[] {
     if (pattern) {
       rules.push({
         id: rule.id,
-        name: rule.name,
+        name: text(rule.name),
         pattern,
-        description: rule.description,
+        description: text(rule.description),
         tags: rule.tags,
         severity: rule.severity,
         ...(rule.confidence ? { confidence: rule.confidence } : {}),
@@ -233,9 +242,9 @@ function loadKnownBadHashes(): KnownBadHash[] {
     sha256: h.sha256,
     type: h.type,
     // YAML documents the key as malware_family; accept both spellings.
-    malwareFamily: h.malwareFamily ?? (h as { malware_family?: string }).malware_family,
+    malwareFamily: text(h.malwareFamily ?? (h as { malware_family?: string }).malware_family),
     source: h.source,
-    description: h.description,
+    description: text(h.description),
   }))
 }
 
@@ -293,8 +302,8 @@ function compileCondition(raw: RawProfileCondition): ProfileCondition {
 function compileRule(raw: RawProfileRule): ProfileRiskRule {
   return {
     id: raw.id,
-    name: raw.name,
-    description: raw.description,
+    name: text(raw.name),
+    description: text(raw.description),
     weight: raw.weight,
     condition: compileCondition(raw.condition),
     ...(raw.exclusive_with ? { exclusiveWith: raw.exclusive_with } : {}),
@@ -319,9 +328,9 @@ function loadUserProfileRules(): UserProfileRuleset {
       mediumMinScore: data.risk_levels.medium.min_score,
       highMinScore: data.risk_levels.high.min_score,
       recommendations: {
-        low: data.risk_levels.low.recommendation,
-        medium: data.risk_levels.medium.recommendation,
-        high: data.risk_levels.high.recommendation,
+        low: text(data.risk_levels.low.recommendation),
+        medium: text(data.risk_levels.medium.recommendation),
+        high: text(data.risk_levels.high.recommendation),
       },
     },
   }

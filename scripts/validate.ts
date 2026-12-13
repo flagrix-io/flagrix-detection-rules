@@ -39,6 +39,36 @@ function validate(): void {
     process.exit(1)
   }
 
+  // Text that reaches the user (names, descriptions, recommendations, ids,
+  // tags) must not end with whitespace or carry control characters: a YAML
+  // block scalar without `-` leaves a trailing newline that consumers render
+  // as-is. Rule patterns are regex source and are skipped.
+  const textProblems: string[] = []
+  const checkText = (value: unknown, path: string): void => {
+    if (typeof value === "string") {
+      if (/\s$/.test(value)) textProblems.push(`${path}: ends with whitespace ${JSON.stringify(value.slice(-12))}`)
+      else if (/[\u0000-\u001f\u007f]/.test(value)) textProblems.push(`${path}: contains a control character`)
+      return
+    }
+    if (Array.isArray(value)) {
+      value.forEach((item, i) => checkText(item, `${path}/${i}`))
+      return
+    }
+    if (value && typeof value === "object") {
+      for (const [key, item] of Object.entries(value)) {
+        if (key === "pattern" && path.startsWith("/yaraRules/")) continue
+        checkText(item, `${path}/${key}`)
+      }
+    }
+  }
+  checkText(signatures, "")
+  if (textProblems.length > 0) {
+    console.error("Validation FAILED: text fields with trailing whitespace or control characters:")
+    for (const problem of textProblems) console.error(`  ${problem}`)
+    console.error("Use `>-` or `|-` for multi-line YAML text, then run `npm run build`.")
+    process.exit(1)
+  }
+
   // Additional checks
   let warnings = 0
 

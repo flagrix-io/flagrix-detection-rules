@@ -34,7 +34,7 @@ Thank you for helping keep developers safe!
 ```yaml
 - id: RULE_ID_IN_CAPS
   name: Human-Readable Name
-  description: >
+  description: >-
     What does this detect and why is it dangerous?
     Link to source: https://example.com/threat-report
   severity: critical  # critical | high | medium | low
@@ -46,6 +46,10 @@ Thank you for helping keep developers safe!
     file_extensions: [".js", ".ts", ".py"]
   tags: [category, sub-category]
 ```
+
+Write multi-line text as `>-` (or `|-`), not `>` or `|`. Without the `-`, YAML
+keeps a trailing newline and the finding text ships with it.
+`npm run validate` fails on text fields that end with whitespace.
 
 **Severity guide:**
 - `critical` — Definitive malware indicator (reverse shell, confirmed APT pattern)
