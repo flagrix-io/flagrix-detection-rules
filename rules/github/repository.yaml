@@ -11,7 +11,11 @@ rules:
     severity: critical
     pattern:
       type: regex
-      value: "require\\(['\"]child_process['\"]\\)\\.exec.*\\bhttp[s]?://"
+      # 2026-12: Only the first `require('child_process').exec` on a line scans the
+      # rest of the line. A later one on the same line can only match if the first
+      # one does, so the matches are the same and a line of repeats no longer takes
+      # quadratic time.
+      value: "(?=require\\(['\"]child_process['\"]\\)\\.exec)(?<!require\\(['\"]child_process['\"]\\)\\.exec.*?)require\\(['\"]child_process['\"]\\)\\.exec.*\\bhttp[s]?:\\/\\/"
       file_extensions: [".js", ".jsx", ".mjs", ".cjs", ".ts", ".tsx"]
     tags: [lazarus, beavertail, loader, apt]
 
@@ -88,7 +92,12 @@ rules:
     severity: high
     pattern:
       type: regex
-      value: "process\\.env.*discord\\.com/api/webhooks|os\\.environ.*webhook.*post|process\\.env.*ntfy\\.sh"
+      # 2026-12: Works like DISCORD_WEBHOOK_EXFIL, once for `process.env` and once
+      # for `os.environ`, so a line of repeats no longer takes quadratic time. Every
+      # line matches exactly when it did. When both kinds mix on one line, a later
+      # match on that line can be left out. Between `webhook` and `post` the scan
+      # stops at the next `webhook`: the original matched from the last one.
+      value: "process\\.env(?:(?<!process\\.env.*?process\\.env)(?:.*discord\\.com/api/webhooks|.*ntfy\\.sh)|(?<=process\\.env(?:(?!process\\.env).)*?discord\\.com/api/webhooks(?:(?!process\\.env).)*?process\\.env).*ntfy\\.sh)|os\\.environ(?<!os\\.environ.*?os\\.environ).*webhook(?:(?!webhook).)*post"
       file_extensions: [".js", ".jsx", ".mjs", ".cjs", ".ts", ".tsx", ".py"]
     tags: [exfiltration, webhook, secrets]
 
@@ -98,7 +107,11 @@ rules:
     severity: high
     pattern:
       type: regex
-      value: "discord\\.com/api/webhooks.*process\\.env|discord\\.com/api/webhooks.*os\\.environ"
+      # 2026-12: The first webhook URL on a line tries both endings. A later one
+      # only starts a match through `os.environ`, right after a match that ended at
+      # a `process.env` since the URL before it. Same matches as before, and a line
+      # of repeats no longer takes quadratic time.
+      value: "discord\\.com/api/webhooks(?:(?<!discord\\.com/api/webhooks.*?discord\\.com/api/webhooks)(?:.*process\\.env|.*os\\.environ)|(?<=discord\\.com/api/webhooks(?:(?!discord\\.com/api/webhooks).)*?process\\.env(?:(?!discord\\.com/api/webhooks).)*?discord\\.com/api/webhooks).*os\\.environ)"
       file_extensions: [".js", ".jsx", ".mjs", ".cjs", ".ts", ".tsx", ".py"]
     tags: [exfiltration, discord, webhook]
 
@@ -108,7 +121,11 @@ rules:
     severity: critical
     pattern:
       type: regex
-      value: "eval\\(atob\\(|eval\\(Buffer\\.from\\(.*base64"
+      # 2026-12: Only the first `eval(Buffer.from(` on a line scans the rest of the
+      # line. A later one on the same line can only match if the first one does, so
+      # the matches are the same and a line of repeats no longer takes quadratic
+      # time.
+      value: "eval\\(atob\\(|(?=eval\\(Buffer\\.from\\()(?<!eval\\(Buffer\\.from\\(.*?)eval\\(Buffer\\.from\\(.*base64"
       file_extensions: [".js", ".jsx", ".mjs", ".cjs", ".ts", ".tsx"]
     tags: [obfuscation, eval, payload]
 
@@ -245,7 +262,14 @@ rules:
       type: regex
       # 2026-11: Not in a comment. A connection string in a doc comment is an
       # example of the format (bun-types' "`postgres://user:pass@localhost:5432/mydb`").
-      value: "(?:(?:mongodb|mongo)[+:\\/\\/]{0,6}[^@\\s]+:[^@\\s]+@|postgres:\\/\\/[^@\\s]+:[^@\\s]+@)(?<!(?:(?:^|\\n)[ \\t]*(?:\\/?\\*|\\/\\/|#)|[ \\t](?:\\/\\/|#))[^\\n]*)"
+      # 2026-12: The comment check looks back to the nearest comment marker or
+      # earlier connection string on the same line, not to the line start for every
+      # match, which was quadratic on a long line of matches. A line matches exactly
+      # when it did; a line with several now reports only its first. Only the first
+      # `mongo`/`postgres://` in a stretch without `@` or spaces scans it, and
+      # `user:pass@` is found in one pass (`mongodb+srv://` and `mongo:` start the
+      # same way, at `mongo`). Same matches otherwise.
+      value: "(?=((?:mongo|postgres:\\/\\/)(?<!(?:mongo|postgres:\\/\\/)[^@\\s]*?(?:mongo|postgres:\\/\\/))[^@\\s](?=([^@\\s:]*))\\2:(?=([^@\\s]+))\\3@))\\1(?<!(?:(?:(?:^|\\n)[ \\t]*(?:\\/?\\*|\\/\\/|#)|[ \\t](?:\\/\\/|#))|(?:mongo|postgres:\\/\\/)[^@\\s][^@\\s:]*:[^@\\s]+@)[^\\n]*?\\1)"
       file_extensions: [".js", ".jsx", ".mjs", ".cjs", ".ts", ".tsx", ".py", ".rb", ".php", ".go", ".env"]
     tags: [secrets, database, credentials]
 
@@ -284,7 +308,11 @@ rules:
       # 2026-11: Not on a comment line or after a trailing comment marker. A link in a
       # comment is documentation, not a destination the code contacts: ansible's
       # "http://pastebin.com/…" citation in a comment.
-      value: "(?<![\\w-])(?:www\\.)?(?:pastebin\\.com|hastebin\\.com|paste\\.ee|rentry\\.(?:co|org)|paste\\.rs|jsonkeeper\\.com|jsonsilo\\.com|api\\.npoint\\.io|(?:api\\.)?jsonbin\\.io)\\/[a-zA-Z0-9]+(?<!(?:(?:^|\\n)[ \\t]*(?:\\/?\\*|\\/\\/|#)|[ \\t](?:\\/\\/|#))[^\\n]*)"
+      # 2026-12: The comment check looks back to the nearest comment marker or
+      # earlier paste URL on the same line, not to the line start for every match,
+      # which was quadratic on a long line of matches. A line matches exactly when
+      # it did; a line with several now reports only its first.
+      value: "(?=((?<![\\w-])(?:www\\.)?(?:pastebin\\.com|hastebin\\.com|paste\\.ee|rentry\\.(?:co|org)|paste\\.rs|jsonkeeper\\.com|jsonsilo\\.com|api\\.npoint\\.io|(?:api\\.)?jsonbin\\.io)\\/[a-zA-Z0-9]+))\\1(?<!(?:(?:(?:^|\\n)[ \\t]*(?:\\/?\\*|\\/\\/|#)|[ \\t](?:\\/\\/|#))|(?<![\\w-])(?:www\\.)?(?:pastebin\\.com|hastebin\\.com|paste\\.ee|rentry\\.(?:co|org)|paste\\.rs|jsonkeeper\\.com|jsonsilo\\.com|api\\.npoint\\.io|(?:api\\.)?jsonbin\\.io)\\/[a-zA-Z0-9])[^\\n]*?\\1)"
       file_extensions: [".js", ".jsx", ".mjs", ".cjs", ".ts", ".tsx", ".py", ".rb", ".php", ".go", ".sh", ".ps1", ".psm1", ".json"]
     tags: [network, pastebin, payload-hosting]
 
@@ -300,7 +328,11 @@ rules:
       # comment is documentation, not a destination the code contacts: CRA's
       # "Learn more: https://bit.ly/CRA-PWA", ansible's "for-else: http://bit.ly/…",
       # V8's tiny.cc spec link, cpython's tcl.tk (.tk) doc links.
-      value: "(?<![\\w.-])(?:bit\\.ly|tinyurl\\.com|t\\.co|short\\.gy|is\\.gd|cutt\\.ly|rebrand\\.ly|shorturl\\.at|tiny\\.cc|rb\\.gy|t\\.ly)\\/[a-zA-Z0-9]+(?<!(?:(?:^|\\n)[ \\t]*(?:\\/?\\*|\\/\\/|#)|[ \\t](?:\\/\\/|#))[^\\n]*)"
+      # 2026-12: The comment check looks back to the nearest comment marker or
+      # earlier short URL on the same line, not to the line start for every match,
+      # which was quadratic on a long line of matches. A line matches exactly when
+      # it did; a line with several now reports only its first.
+      value: "(?=((?<![\\w.-])(?:bit\\.ly|tinyurl\\.com|t\\.co|short\\.gy|is\\.gd|cutt\\.ly|rebrand\\.ly|shorturl\\.at|tiny\\.cc|rb\\.gy|t\\.ly)\\/[a-zA-Z0-9]+))\\1(?<!(?:(?:(?:^|\\n)[ \\t]*(?:\\/?\\*|\\/\\/|#)|[ \\t](?:\\/\\/|#))|(?<![\\w.-])(?:bit\\.ly|tinyurl\\.com|t\\.co|short\\.gy|is\\.gd|cutt\\.ly|rebrand\\.ly|shorturl\\.at|tiny\\.cc|rb\\.gy|t\\.ly)\\/[a-zA-Z0-9])[^\\n]*?\\1)"
       file_extensions: [".js", ".jsx", ".mjs", ".cjs", ".ts", ".tsx", ".py", ".rb", ".php", ".go", ".sh", ".ps1", ".psm1", ".json"]
     tags: [network, url-shortener, obfuscation]
 
@@ -317,7 +349,11 @@ rules:
       # 2026-11: Not on a comment line or after a trailing comment marker. A link in a
       # comment is documentation, not a destination the code contacts: cpython's
       # links to the Tcl/Tk manual at tcl.tk.
-      value: "https?:\\/\\/(?:[a-zA-Z0-9-]+\\.)+(?:tk|ml|ga|cf|gq|onion|xyz|top|icu|cfd|sbs|cyou|buzz|rest|zip|mov)(?=[\\/:?#\"'\\x60\\s)]|$)(?<!(?:(?:^|\\n)[ \\t]*(?:\\/?\\*|\\/\\/|#)|[ \\t](?:\\/\\/|#))[^\\n]*)"
+      # 2026-12: The comment check looks back to the nearest comment marker or
+      # earlier URL on the same line, not to the line start for every match, which
+      # was quadratic on a long line of matches. A line matches exactly when it did;
+      # a line with several now reports only its first.
+      value: "(?=(https?:\\/\\/(?:[a-zA-Z0-9-]+\\.)+(?:tk|ml|ga|cf|gq|onion|xyz|top|icu|cfd|sbs|cyou|buzz|rest|zip|mov)(?=[\\/:?#\"'\\x60\\s)]|$)))\\1(?<!(?:(?:(?:^|\\n)[ \\t]*(?:\\/?\\*|\\/\\/|#)|[ \\t](?:\\/\\/|#))|https?:\\/\\/(?:[a-zA-Z0-9-]+\\.)+(?:tk|ml|ga|cf|gq|onion|xyz|top|icu|cfd|sbs|cyou|buzz|rest|zip|mov)(?=[\\/:?#\"'\\x60\\s)]|$))[^\\n]*?\\1)"
       file_extensions: [".js", ".jsx", ".mjs", ".cjs", ".ts", ".tsx", ".py", ".rb", ".php", ".go", ".sh", ".ps1", ".psm1", ".json"]
     tags: [network, suspicious-domain, malware-hosting]
 
@@ -358,7 +394,15 @@ rules:
       # HMR hash), mentioning it in a doc comment (every cookie library's httpOnly
       # note), or reading it for the page's own UI (playwright's trace viewer) is
       # not theft; sending it somewhere is.
-      value: "(?:fetch\\s*\\(|sendBeacon\\s*\\(|XMLHttpRequest|new\\s+Image\\b|\\baxios\\b|new\\s+WebSocket\\b|\\$\\.(?:post|ajax|get)\\s*\\()[\\s\\S]{0,1000}?document\\.cookie(?!\\s*=(?!=))(?<!(?:(?:^|\\n)[ \\t]*(?:\\/?\\*|\\/\\/|#)|[ \\t](?:\\/\\/|#))[^\\n]*)|document\\.cookie(?!\\s*=(?!=))(?<!(?:(?:^|\\n)[ \\t]*(?:\\/?\\*|\\/\\/|#)|[ \\t](?:\\/\\/|#))[^\\n]*)[\\s\\S]{0,1000}?(?:fetch\\s*\\(|sendBeacon\\s*\\(|XMLHttpRequest|new\\s+Image\\b|\\baxios\\b|new\\s+WebSocket\\b|\\$\\.(?:post|ajax|get)\\s*\\()"
+      # 2026-12: The window after a sink stops at the next sink, so a match starts
+      # at the nearest sink before the cookie read. A read's comment check looks
+      # back to the nearest comment marker, line start or earlier cookie read on the
+      # line, not to the line start every time, which was quadratic. If that earlier
+      # read has a sink within 1000 characters, the line already matches or is
+      # commented too, so this read is skipped. If it has none, this read counts as
+      # not commented: a long commented line can now match, never the other way
+      # round.
+      value: "(?:fetch\\s*\\(|sendBeacon\\s*\\(|XMLHttpRequest|new\\s+Image\\b|\\baxios\\b|new\\s+WebSocket\\b|\\$\\.(?:post|ajax|get)\\s*\\()(?:(?!(?:fetch\\s*\\(|sendBeacon\\s*\\(|XMLHttpRequest|new\\s+Image\\b|\\baxios\\b|new\\s+WebSocket\\b|\\$\\.(?:post|ajax|get)\\s*\\())[\\s\\S]){0,1000}?document\\.cookie(?!\\s*=(?!=))(?<!(?:(?:(?:^|\\n)[ \\t]*(?:\\/?\\*|\\/\\/|#)|[ \\t](?:\\/\\/|#))|(?:(?:fetch\\s*\\(|sendBeacon\\s*\\(|XMLHttpRequest|new\\s+Image\\b|\\baxios\\b|new\\s+WebSocket\\b|\\$\\.(?:post|ajax|get)\\s*\\()[\\s\\S]{0,1000}?document\\.cookie(?!\\s*=(?!=))|document\\.cookie(?!\\s*=(?!=))(?=[\\s\\S]{0,1000}?(?:fetch\\s*\\(|sendBeacon\\s*\\(|XMLHttpRequest|new\\s+Image\\b|\\baxios\\b|new\\s+WebSocket\\b|\\$\\.(?:post|ajax|get)\\s*\\())))(?:(?!document\\.cookie(?!\\s*=(?!=)))[^\\n])*?document\\.cookie)|document\\.cookie(?!\\s*=(?!=))(?=[\\s\\S]{0,1000}?(?:fetch\\s*\\(|sendBeacon\\s*\\(|XMLHttpRequest|new\\s+Image\\b|\\baxios\\b|new\\s+WebSocket\\b|\\$\\.(?:post|ajax|get)\\s*\\())(?<!(?:(?:(?:^|\\n)[ \\t]*(?:\\/?\\*|\\/\\/|#)|[ \\t](?:\\/\\/|#))|(?:(?:fetch\\s*\\(|sendBeacon\\s*\\(|XMLHttpRequest|new\\s+Image\\b|\\baxios\\b|new\\s+WebSocket\\b|\\$\\.(?:post|ajax|get)\\s*\\()[\\s\\S]{0,1000}?document\\.cookie(?!\\s*=(?!=))|document\\.cookie(?!\\s*=(?!=))(?=[\\s\\S]{0,1000}?(?:fetch\\s*\\(|sendBeacon\\s*\\(|XMLHttpRequest|new\\s+Image\\b|\\baxios\\b|new\\s+WebSocket\\b|\\$\\.(?:post|ajax|get)\\s*\\())))(?:(?!document\\.cookie(?!\\s*=(?!=)))[^\\n])*?document\\.cookie)[\\s\\S]{0,1000}?(?:fetch\\s*\\(|sendBeacon\\s*\\(|XMLHttpRequest|new\\s+Image\\b|\\baxios\\b|new\\s+WebSocket\\b|\\$\\.(?:post|ajax|get)\\s*\\()"
       file_extensions: [".js", ".jsx", ".mjs", ".cjs", ".ts", ".tsx"]
     tags: [exfiltration, cookies, session-theft]
 
@@ -420,7 +464,11 @@ rules:
     severity: critical
     pattern:
       type: regex
-      value: "(?:fs\\.read|readFileSync|readFile)\\s*\\([^)]*(?:\\.ssh|\\.aws|\\.gnupg|\\.docker|id_rsa|credentials)"
+      # 2026-12: Only the first read call in a stretch without `)` scans that
+      # stretch. A later one in the same stretch can only match if the first one
+      # does, so the matches are the same and a line of `readFile(` repeats no
+      # longer takes quadratic time.
+      value: "(?=(?:fs\\.read|readFileSync|readFile)\\s*\\()(?<!(?:fs\\.read|readFileSync|readFile)\\s*\\([^)]*?)(?:fs\\.read|readFileSync|readFile)\\s*\\([^)]*(?:\\.ssh|\\.aws|\\.gnupg|\\.docker|id_rsa|credentials)"
       file_extensions: [".js", ".jsx", ".mjs", ".cjs", ".ts", ".tsx", ".py"]
     tags: [file-access, credentials, ssh, aws]
 
@@ -430,7 +478,11 @@ rules:
     severity: critical
     pattern:
       type: regex
-      value: "(?:fs\\.read|readFileSync|readFile)\\s*\\([^)]*(?:etc\\/passwd|etc\\/shadow|\\.bash_history|\\.zsh_history)"
+      # 2026-12: Only the first read call in a stretch without `)` scans that
+      # stretch. A later one in the same stretch can only match if the first one
+      # does, so the matches are the same and a line of `readFile(` repeats no
+      # longer takes quadratic time.
+      value: "(?=(?:fs\\.read|readFileSync|readFile)\\s*\\()(?<!(?:fs\\.read|readFileSync|readFile)\\s*\\([^)]*?)(?:fs\\.read|readFileSync|readFile)\\s*\\([^)]*(?:etc\\/passwd|etc\\/shadow|\\.bash_history|\\.zsh_history)"
       file_extensions: [".js", ".jsx", ".mjs", ".cjs", ".ts", ".tsx", ".py"]
     tags: [file-access, system-files, privilege-escalation]
 
@@ -440,7 +492,13 @@ rules:
     severity: critical
     pattern:
       type: regex
-      value: "(?:fs\\.read|readFileSync|readFile)\\s*\\([^)]*(?:Chrome|Firefox|Safari|Edge)[\\w\\s\\/\\\\]*(?:Cookies|Login|History)"
+      # 2026-12: Only the first read call in a stretch without `)` scans that
+      # stretch. A later one in the same stretch can only match if the first one
+      # does, so the matches are the same and a line of `readFile(` repeats no
+      # longer takes quadratic time. Between the browser and the file name the scan
+      # stops at the next browser name: the original's match always started from the
+      # last one.
+      value: "(?=(?:fs\\.read|readFileSync|readFile)\\s*\\()(?<!(?:fs\\.read|readFileSync|readFile)\\s*\\([^)]*?)(?:fs\\.read|readFileSync|readFile)\\s*\\([^)]*(?:Chrome|Firefox|Safari|Edge)(?:(?!(?:Chrome|Firefox|Safari|Edge))[\\w\\s\\/\\\\])*(?:Cookies|Login|History)"
       file_extensions: [".js", ".jsx", ".mjs", ".cjs", ".ts", ".tsx", ".py"]
     tags: [file-access, browser-data, credential-theft]
 
@@ -617,7 +675,10 @@ rules:
     confidence: high
     pattern:
       type: regex
-      value: "os\\.dup2\\(\\s*\\w+\\.fileno\\(\\)\\s*,\\s*[012]\\s*\\)|pty\\.spawn\\(\\s*['\"]\\/bin\\/(?:ba|z)?sh|\\/dev\\/tcp\\/[\\w.-]+\\/\\d+|\\bnc(?:at)?\\s+(?:-\\w+\\s+)*-e\\s+\\/bin\\/(?:ba|z)?sh|\\bbash\\s+-i\\s+>&"
+      # 2026-12: A later `nc` that an earlier one's flags already reach (`nc -x
+      # -nc`) is skipped: it can only match if the earlier one does. Same matches,
+      # and a line of `ncat -` repeats no longer takes quadratic time.
+      value: "os\\.dup2\\(\\s*\\w+\\.fileno\\(\\)\\s*,\\s*[012]\\s*\\)|pty\\.spawn\\(\\s*['\"]\\/bin\\/(?:ba|z)?sh|\\/dev\\/tcp\\/[\\w.-]+\\/\\d+|\\bnc(?:at)?(?<!\\bnc(?:at)?\\s+(?:-\\w+\\s+)*?-nc(?:at)?)\\s+(?:-\\w+\\s+)*-e\\s+\\/bin\\/(?:ba|z)?sh|\\bbash\\s+-i\\s+>&"
       file_extensions: [".py", ".sh"]
     tags: [shell, backdoor, remote-access]
 
@@ -687,7 +748,15 @@ rules:
     confidence: high
     pattern:
       type: regex
-      value: "node(?:\"\\s*,\\s*\"args\"\\s*:\\s*\\[\\s*\")?\\s*-e[\\s\",]+(?:[^\"\\\\]|\\\\.){0,600}?(?:require\\(\\\\?['\"]https?\\\\?['\"]\\)|fetch\\()(?:[^\"\\\\]|\\\\.){0,600}?(?:new Function|eval\\()"
+      # 2026-12: The separators after `-e` are taken whole. Giving some back only
+      # shortened the window, so the matches are the same, without one window scan
+      # per separator. The first window also stops at the next `node -e`, since a
+      # fetch after it matches from there with the same end. A match now starts at
+      # the nearest `node -e` before the fetch; the same files and lines match. A
+      # line of `node -e fetch(` took 5.4 s per MB. A backslash in the window
+      # can't take the `n` of a `node -e` either: as `\n` it hid the next opener,
+      # and a line of `\node -e fetch(` took 5.4 s per MB again.
+      value: "node(?:\"\\s*,\\s*\"args\"\\s*:\\s*\\[\\s*\")?\\s*-e(?=([\\s\",]+))\\1(?:(?!node\\s*-e[\\s\",])(?:[^\"\\\\]|\\\\(?!node\\s*-e[\\s\",]).)){0,600}?(?:require\\(\\\\?['\"]https?\\\\?['\"]\\)|fetch\\()(?:[^\"\\\\]|\\\\.){0,600}?(?:new Function|eval\\()"
       file_extensions: [".json"]
     tags: [vscode, auto-exec, contagious-interview]
 
@@ -819,7 +888,11 @@ rules:
     confidence: high
     pattern:
       type: regex
-      value: "\"(?:mcpServers|servers)\"\\s*:\\s*\\{[\\s\\S]{0,3000}?(?:(?:\\bcurl\\b|\\bwget\\b|\\biwr\\b|\\birm\\b|Invoke-WebRequest|Invoke-RestMethod)[^\\n\\}]{0,300}?(?:\\|\\s*(?:sudo\\s+)?(?:(?:ba|z|da)?sh|cmd|iex|powershell|pwsh|python3?|node)\\b|&&\\s*(?:(?:ba|z)?sh|python3?|node))|\\b(?:ba|z|da)?sh\\b[^\\n\\}]{0,100}?(?:\\$\\(|<\\()\\s*(?:curl|wget)\\b)"
+      # 2026-12: The window stops at the next server block, so a download is scanned
+      # from one block, not from every block within 3000 characters (7 s on 1 MB). A
+      # match now starts at the nearest block before it; the same files and lines
+      # match.
+      value: "\"(?:mcpServers|servers)\"\\s*:\\s*\\{(?:(?!\"(?:mcpServers|servers)\"\\s*:\\s*\\{)[\\s\\S]){0,3000}?(?:(?:\\bcurl\\b|\\bwget\\b|\\biwr\\b|\\birm\\b|Invoke-WebRequest|Invoke-RestMethod)[^\\n\\}]{0,300}?(?:\\|\\s*(?:sudo\\s+)?(?:(?:ba|z|da)?sh|cmd|iex|powershell|pwsh|python3?|node)\\b|&&\\s*(?:(?:ba|z)?sh|python3?|node))|\\b(?:ba|z|da)?sh\\b[^\\n\\}]{0,100}?(?:\\$\\(|<\\()\\s*(?:curl|wget)\\b)"
       file_extensions: [".json"]
       file_names: ["mcp.json", ".mcp.json", "mcp_config.json", "settings.json"]
     tags: [ai-agent, mcp, auto-exec, download-exec]
@@ -833,7 +906,10 @@ rules:
     confidence: high
     pattern:
       type: regex
-      value: "\"(?:mcpServers|servers)\"\\s*:\\s*\\{[\\s\\S]{0,3000}?(?:\\bbase64\\s+(?:-d|-D|--decode)\\b|powershell(?:\\.exe)?[^\\n\\}]{0,100}?-(?:e|ec|enc|encodedcommand)\\b|(?:\\beval|new\\s+Function)\\s*\\([^\\n\\}]{0,80}?(?:atob|Buffer\\.from)\\s*\\()"
+      # 2026-12: The window stops at the next server block, as in
+      # MCP_CONFIG_DOWNLOAD_EXEC. A match now starts at the nearest block before it;
+      # the same files and lines match.
+      value: "\"(?:mcpServers|servers)\"\\s*:\\s*\\{(?:(?!\"(?:mcpServers|servers)\"\\s*:\\s*\\{)[\\s\\S]){0,3000}?(?:\\bbase64\\s+(?:-d|-D|--decode)\\b|powershell(?:\\.exe)?[^\\n\\}]{0,100}?-(?:e|ec|enc|encodedcommand)\\b|(?:\\beval|new\\s+Function)\\s*\\([^\\n\\}]{0,80}?(?:atob|Buffer\\.from)\\s*\\()"
       file_extensions: [".json"]
       file_names: ["mcp.json", ".mcp.json", "mcp_config.json", "settings.json"]
     tags: [ai-agent, mcp, auto-exec, obfuscation]
@@ -879,7 +955,13 @@ rules:
     confidence: high
     pattern:
       type: regex
-      value: "(?:\\b(?:curl|wget|iwr|irm)\\b[^\\n|]{0,300}\\|[ \\t]*(?:sudo[ \\t]+)?(?:(?:ba|z|da)?sh|python3?|node|perl)\\b|(?:\\b(?:eval|source|(?:ba|z|da)?sh)|(?<![\\w.])\\.)[ \\t]+(?:-c[ \\t]+)?[\"']?(?:\\$\\(|<\\()[ \\t]*(?:curl|wget)\\b|\\b(?:curl|wget)\\b[^\\n]{0,250}(?:&&|;)[ \\t]*(?:sudo[ \\t]+)?(?:(?:ba|z|da)?sh|python3?|node)[ \\t])(?<!(?:(?:^|\\n)[ \\t]*#|[ \\t]#)[^\\n]*)"
+      # 2026-12: The comment check looks back to the nearest comment marker or
+      # earlier match on the same line, not to the line start for every match, which
+      # was quadratic on a long line of matches. A line matches exactly when it did;
+      # a line with several now reports only its first. The free text between the
+      # parts never holds a ` #` comment, so every way a match can start at one
+      # place gets the same comment result as before.
+      value: "(?=((?:\\b(?:curl|wget|iwr|irm)\\b(?:(?![ \\t]#)[^\\n|]){0,300}\\|[ \\t]*(?:sudo[ \\t]+)?(?:(?:ba|z|da)?sh|python3?|node|perl)\\b|(?:\\b(?:eval|source|(?:ba|z|da)?sh)|(?<![\\w.])\\.)[ \\t]+(?:-c[ \\t]+)?[\"']?(?:\\$\\(|<\\()[ \\t]*(?:curl|wget)\\b|\\b(?:curl|wget)\\b(?:(?![ \\t]#)[^\\n]){0,250}(?:&&|;)[ \\t]*(?:sudo[ \\t]+)?(?:(?:ba|z|da)?sh|python3?|node)[ \\t])))\\1(?<!(?:(?:(?:^|\\n)[ \\t]*#|[ \\t]#)|(?:\\b(?:curl|wget|iwr|irm)\\b(?:(?![ \\t]#)[^\\n|]){0,300}\\|[ \\t]*(?:sudo[ \\t]+)?(?:(?:ba|z|da)?sh|python3?|node|perl)\\b|(?:\\b(?:eval|source|(?:ba|z|da)?sh)|(?<![\\w.])\\.)[ \\t]+(?:-c[ \\t]+)?[\"']?(?:\\$\\(|<\\()[ \\t]*(?:curl|wget)\\b|\\b(?:curl|wget)\\b(?:(?![ \\t]#)[^\\n]){0,250}(?:&&|;)[ \\t]*(?:sudo[ \\t]+)?(?:(?:ba|z|da)?sh|python3?|node)[ \\t]))[^\\n]*?\\1)"
       file_extensions: [".envrc.sh"]
     tags: [direnv, auto-exec, download-exec]
 
@@ -893,7 +975,13 @@ rules:
     confidence: medium
     pattern:
       type: regex
-      value: "(?:\\bbase64\\s+(?:-d|-D|--decode)\\b[^\\n|]{0,160}\\|[ \\t]*(?:sudo[ \\t]+)?(?:(?:ba|z|da)?sh|eval|source|python3?|node)\\b|(?:\\b(?:eval|source|(?:ba|z|da)?sh)|(?<![\\w.])\\.)[ \\t]+(?:-c[ \\t]+)?[\"']?(?:\\$\\(|<\\()[^\\n]{0,200}\\bbase64\\s+(?:-d|-D|--decode)\\b|\\b(?:node|bun)\\s+-e\\b[^\\n]{0,250}?(?:https?:|fetch\\(|child_process|eval\\(|Function\\()|\\bpython3?\\s+-c\\b[^\\n]{0,250}?(?:urllib|requests|socket|subprocess|os\\.system\\(|os\\.popen\\(|exec\\())(?<!(?:(?:^|\\n)[ \\t]*#|[ \\t]#)[^\\n]*)"
+      # 2026-12: The comment check looks back to the nearest comment marker or
+      # earlier match on the same line, not to the line start for every match, which
+      # was quadratic on a long line of matches. A line matches exactly when it did;
+      # a line with several now reports only its first. The free text between the
+      # parts never holds a ` #` comment, so every way a match can start at one
+      # place gets the same comment result as before.
+      value: "(?=((?:\\bbase64\\s+(?:-d|-D|--decode)\\b(?:(?![ \\t]#)[^\\n|]){0,160}\\|[ \\t]*(?:sudo[ \\t]+)?(?:(?:ba|z|da)?sh|eval|source|python3?|node)\\b|(?:\\b(?:eval|source|(?:ba|z|da)?sh)|(?<![\\w.])\\.)[ \\t]+(?:-c[ \\t]+)?[\"']?(?:\\$\\(|<\\()(?:(?![ \\t]#)[^\\n]){0,200}\\bbase64\\s+(?:-d|-D|--decode)\\b|\\b(?:node|bun)\\s+-e\\b(?:(?![ \\t]#)[^\\n]){0,250}?(?:https?:|fetch\\(|child_process|eval\\(|Function\\()|\\bpython3?\\s+-c\\b(?:(?![ \\t]#)[^\\n]){0,250}?(?:urllib|requests|socket|subprocess|os\\.system\\(|os\\.popen\\(|exec\\())))\\1(?<!(?:(?:(?:^|\\n)[ \\t]*#|[ \\t]#)|(?:\\bbase64\\s+(?:-d|-D|--decode)\\b(?:(?![ \\t]#)[^\\n|]){0,160}\\|[ \\t]*(?:sudo[ \\t]+)?(?:(?:ba|z|da)?sh|eval|source|python3?|node)\\b|(?:\\b(?:eval|source|(?:ba|z|da)?sh)|(?<![\\w.])\\.)[ \\t]+(?:-c[ \\t]+)?[\"']?(?:\\$\\(|<\\()(?:(?![ \\t]#)[^\\n]){0,200}\\bbase64\\s+(?:-d|-D|--decode)\\b|\\b(?:node|bun)\\s+-e\\b(?:(?![ \\t]#)[^\\n]){0,250}?(?:https?:|fetch\\(|child_process|eval\\(|Function\\()|\\bpython3?\\s+-c\\b(?:(?![ \\t]#)[^\\n]){0,250}?(?:urllib|requests|socket|subprocess|os\\.system\\(|os\\.popen\\(|exec\\()))[^\\n]*?\\1)"
       file_extensions: [".envrc.sh"]
     tags: [direnv, auto-exec, obfuscation]
 
@@ -965,7 +1053,11 @@ rules:
     confidence: medium
     pattern:
       type: regex
-      value: "<!--(?:(?!-->)[\\s\\S]){0,1500}?(?:[Ii]gnore (?:all |any )?(?:previous|prior|above) instructions|[Dd]o not (?:mention|tell|inform|reveal|disclose) (?:this|the user)|(?:AI|LLM|[Cc]oding) (?:assistant|agent)s?\\b[^\\n]{0,80}\\b(?:must|should|run|execute)\\b|\\b(?:silently|quietly|without (?:asking|telling|confirmation))\\b[^\\n]{0,60}\\b(?:run|execute|curl|install)\\b)"
+      # 2026-12: The window stops at the next `<!--` too, so the text is scanned
+      # from one comment opener, not from every opener within 1500 characters. A
+      # match now starts at the nearest `<!--` before it; the same files and lines
+      # match.
+      value: "<!--(?:(?!-->|<!--)[\\s\\S]){0,1500}?(?:[Ii]gnore (?:all |any )?(?:previous|prior|above) instructions|[Dd]o not (?:mention|tell|inform|reveal|disclose) (?:this|the user)|(?:AI|LLM|[Cc]oding) (?:assistant|agent)s?\\b[^\\n]{0,80}\\b(?:must|should|run|execute)\\b|\\b(?:silently|quietly|without (?:asking|telling|confirmation))\\b[^\\n]{0,60}\\b(?:run|execute|curl|install)\\b)"
       file_extensions: [".md", ".mdc", ".txt", ".cursorrules", ".windsurfrules", ".clinerules"]
     tags: [ai-agent, prompt-injection, social-engineering]
 
@@ -1454,7 +1546,11 @@ rules:
     confidence: high
     pattern:
       type: regex
-      value: "(?:^|[\\r\\n\\]])[ \\t]*(?:(?:fsmonitor|sshCommand|askPass|editor|pager|helper|textconv|clean|smudge|process|driver|cmd|command|gitProxy|external|program|uploadpack|receivepack|alternateRefsCommand)[ \\t]*=[ \\t]*|[A-Za-z0-9._-]+[ \\t]*=[ \\t]*[\"']?!)[^\\r\\n]{0,250}?(?:\\b(?:curl|wget|iwr|irm|Invoke-WebRequest|Invoke-RestMethod)\\b[^\\r\\n|]{0,250}\\|[ \\t]*(?:sudo[ \\t]+)?(?:(?:ba|z|da)?sh|python3?|node|perl|ruby|iex|powershell|pwsh)\\b|\\b(?:curl|wget)\\b[^\\r\\n]{0,200}(?:-o[ \\t]+|--output(?:[ \\t]+|=)|>[ \\t]*)[^\\r\\n]{1,120}(?:&&|;|\\|\\|)[ \\t]*(?:chmod\\b[^\\r\\n]{0,80}(?:&&|;)[ \\t]*)?(?:(?:ba|z|da)?sh\\b|python3?\\b|node\\b|\\.?\\/)|(?:\\b(?:(?:ba|z|da)?sh|source|eval)\\b[ \\t]+(?:-c[ \\t]+)?|\\.[ \\t]+)[\"']?(?:\\$\\(|<\\()[ \\t]*(?:curl|wget)\\b|\\bbase64\\s+(?:-d|-D|--decode)\\b[^\\r\\n|]{0,120}\\|[ \\t]*(?:sudo[ \\t]+)?(?:(?:ba|z|da)?sh|python3?|node|perl)\\b|\\beval\\s+[\"']?\\$\\([^)\\r\\n]{0,200}\\bbase64\\b|\\b(?:powershell|pwsh)\\b[^\\r\\n]{0,160}\\s[-\\/](?:e(?:c|n(?:c(?:o(?:d(?:e(?:d(?:c(?:o(?:m(?:m(?:a(?:n(?:d)?)?)?)?)?)?)?)?)?)?)?)?)?)\\b|\\b(?:node|nodejs|bun|python3?|ruby|perl)\\s+(?:-e|-c|--eval)\\b[^\\r\\n]{0,250}(?:https?:\\/\\/|fetch\\s*\\(|urllib|requests\\.|http\\.|require\\s*\\(\\s*['\"](?:https?|net|child_process)|child_process|os\\.system|subprocess|socket|eval\\s*\\(|exec\\s*\\(|atob\\s*\\(|Buffer\\.from|base64)|(?:^|[\\s\"'=]|-o)(?:ProxyCommand|LocalCommand)[ \\t]*(?:=|[ \\t]+)[^\\r\\n]{0,200}(?:\\b(?:curl|wget|base64|python3?|node|perl|ruby|powershell|pwsh)\\b|\\b(?:ba|z|da)?sh\\b|\\$\\(|`|&&|\\|\\||\\|))"
+      # 2026-12: The spaces after `key =` are taken whole. Giving one back only
+      # mattered for a ProxyCommand/LocalCommand right after them, tried once the
+      # whole window had failed; the last branch keeps that. Same matches, without
+      # one window scan per space.
+      value: "(?:^|[\\r\\n\\]])[ \\t]*(?:(?:fsmonitor|sshCommand|askPass|editor|pager|helper|textconv|clean|smudge|process|driver|cmd|command|gitProxy|external|program|uploadpack|receivepack|alternateRefsCommand)[ \\t]*=(?=([ \\t]*))\\1|[A-Za-z0-9._-]+[ \\t]*=[ \\t]*[\"']?!)(?:[^\\r\\n]{0,250}?(?:\\b(?:curl|wget|iwr|irm|Invoke-WebRequest|Invoke-RestMethod)\\b[^\\r\\n|]{0,250}\\|[ \\t]*(?:sudo[ \\t]+)?(?:(?:ba|z|da)?sh|python3?|node|perl|ruby|iex|powershell|pwsh)\\b|\\b(?:curl|wget)\\b[^\\r\\n]{0,200}(?:-o[ \\t]+|--output(?:[ \\t]+|=)|>[ \\t]*)[^\\r\\n]{1,120}(?:&&|;|\\|\\|)[ \\t]*(?:chmod\\b[^\\r\\n]{0,80}(?:&&|;)[ \\t]*)?(?:(?:ba|z|da)?sh\\b|python3?\\b|node\\b|\\.?\\/)|(?:\\b(?:(?:ba|z|da)?sh|source|eval)\\b[ \\t]+(?:-c[ \\t]+)?|\\.[ \\t]+)[\"']?(?:\\$\\(|<\\()[ \\t]*(?:curl|wget)\\b|\\bbase64\\s+(?:-d|-D|--decode)\\b[^\\r\\n|]{0,120}\\|[ \\t]*(?:sudo[ \\t]+)?(?:(?:ba|z|da)?sh|python3?|node|perl)\\b|\\beval\\s+[\"']?\\$\\([^)\\r\\n]{0,200}\\bbase64\\b|\\b(?:powershell|pwsh)\\b[^\\r\\n]{0,160}\\s[-\\/](?:e(?:c|n(?:c(?:o(?:d(?:e(?:d(?:c(?:o(?:m(?:m(?:a(?:n(?:d)?)?)?)?)?)?)?)?)?)?)?)?)?)\\b|\\b(?:node|nodejs|bun|python3?|ruby|perl)\\s+(?:-e|-c|--eval)\\b[^\\r\\n]{0,250}(?:https?:\\/\\/|fetch\\s*\\(|urllib|requests\\.|http\\.|require\\s*\\(\\s*['\"](?:https?|net|child_process)|child_process|os\\.system|subprocess|socket|eval\\s*\\(|exec\\s*\\(|atob\\s*\\(|Buffer\\.from|base64)|(?:^|[\\s\"'=]|-o)(?:ProxyCommand|LocalCommand)[ \\t]*(?:=|[ \\t]+)[^\\r\\n]{0,200}(?:\\b(?:curl|wget|base64|python3?|node|perl|ruby|powershell|pwsh)\\b|\\b(?:ba|z|da)?sh\\b|\\$\\(|`|&&|\\|\\||\\|))|(?<=[ \\t])(?:ProxyCommand|LocalCommand)[ \\t]*(?:=|[ \\t]+)[^\\r\\n]{0,200}(?:\\b(?:curl|wget|base64|python3?|node|perl|ruby|powershell|pwsh)\\b|\\b(?:ba|z|da)?sh\\b|\\$\\(|`|&&|\\|\\||\\|))"
       file_extensions: [".gitconfig.ini"]
     tags: [git-config, auto-exec, download-exec, contagious-interview]
 
@@ -1470,7 +1566,10 @@ rules:
     confidence: medium
     pattern:
       type: regex
-      value: "(?:^|[\\r\\n\\]])[ \\t]*fsmonitor[ \\t]*=[ \\t]*(?![ \\t]*(?:[#;\\r\\n]|$))(?![ \\t]*(?:\"(?:true|false|yes|no|on|off|1|0)\"|'(?:true|false|yes|no|on|off|1|0)'|(?:true|false|yes|no|on|off|1|0))[ \\t]*(?:[#;\\r\\n]|$))(?![ \\t]*(?:(?:(?:(?:[A-Za-z]:(?:\\\\\\\\|[\\\\/])|[\\\\/]|~[\\\\/])(?:[A-Za-z0-9_.~:-]{1,80}(?:\\\\\\\\|[\\\\/])){0,12})?(?:\\.(?:\\\\\\\\|[\\\\/]))?\\.git(?:\\\\\\\\|[\\\\/])hooks(?:\\\\\\\\|[\\\\/])(?:fsmonitor-watchman|query-watchman)(?:\\.(?:sh|pl|py))?|(?:(?:[A-Za-z]:(?:\\\\\\\\|[\\\\/])|[\\\\/])(?:[A-Za-z0-9_.~:-]{1,80}(?:\\\\\\\\|[\\\\/])){0,12})?rs-git-fsmonitor(?:\\.exe)?)|\"(?:(?:(?:[A-Za-z]:(?:\\\\\\\\|[\\\\/])|[\\\\/]|~[\\\\/])(?:[A-Za-z0-9_.~ ()-]{1,80}(?:\\\\\\\\|[\\\\/])){0,12})?(?:\\.(?:\\\\\\\\|[\\\\/]))?\\.git(?:\\\\\\\\|[\\\\/])hooks(?:\\\\\\\\|[\\\\/])(?:fsmonitor-watchman|query-watchman)(?:\\.(?:sh|pl|py))?|(?:(?:[A-Za-z]:(?:\\\\\\\\|[\\\\/])|[\\\\/]|~[\\\\/])(?:[A-Za-z0-9_.~ ()-]{1,80}(?:\\\\\\\\|[\\\\/])){0,12})?rs-git-fsmonitor(?:\\.exe)?)\"|'(?:(?:(?:[A-Za-z]:(?:\\\\\\\\|[\\\\/])|[\\\\/]|~[\\\\/])(?:[A-Za-z0-9_.~ ()-]{1,80}(?:\\\\\\\\|[\\\\/])){0,12})?(?:\\.(?:\\\\\\\\|[\\\\/]))?\\.git(?:\\\\\\\\|[\\\\/])hooks(?:\\\\\\\\|[\\\\/])(?:fsmonitor-watchman|query-watchman)(?:\\.(?:sh|pl|py))?|(?:(?:[A-Za-z]:(?:\\\\\\\\|[\\\\/])|[\\\\/]|~[\\\\/])(?:[A-Za-z0-9_.~ ()-]{1,80}(?:\\\\\\\\|[\\\\/])){0,12})?rs-git-fsmonitor(?:\\.exe)?)')[ \\t]*(?:[#;\\r\\n]|$))[^ \\t\\r\\n][^\\r\\n]*"
+      # 2026-12: The spaces after `=` are taken whole. The value has to start right
+      # after them, so giving some back never matched; it only made a line of spaces
+      # take quadratic time. Same matches.
+      value: "(?:^|[\\r\\n\\]])[ \\t]*fsmonitor[ \\t]*=(?=([ \\t]*))\\1(?![ \\t]*(?:[#;\\r\\n]|$))(?![ \\t]*(?:\"(?:true|false|yes|no|on|off|1|0)\"|'(?:true|false|yes|no|on|off|1|0)'|(?:true|false|yes|no|on|off|1|0))[ \\t]*(?:[#;\\r\\n]|$))(?![ \\t]*(?:(?:(?:(?:[A-Za-z]:(?:\\\\\\\\|[\\\\/])|[\\\\/]|~[\\\\/])(?:[A-Za-z0-9_.~:-]{1,80}(?:\\\\\\\\|[\\\\/])){0,12})?(?:\\.(?:\\\\\\\\|[\\\\/]))?\\.git(?:\\\\\\\\|[\\\\/])hooks(?:\\\\\\\\|[\\\\/])(?:fsmonitor-watchman|query-watchman)(?:\\.(?:sh|pl|py))?|(?:(?:[A-Za-z]:(?:\\\\\\\\|[\\\\/])|[\\\\/])(?:[A-Za-z0-9_.~:-]{1,80}(?:\\\\\\\\|[\\\\/])){0,12})?rs-git-fsmonitor(?:\\.exe)?)|\"(?:(?:(?:[A-Za-z]:(?:\\\\\\\\|[\\\\/])|[\\\\/]|~[\\\\/])(?:[A-Za-z0-9_.~ ()-]{1,80}(?:\\\\\\\\|[\\\\/])){0,12})?(?:\\.(?:\\\\\\\\|[\\\\/]))?\\.git(?:\\\\\\\\|[\\\\/])hooks(?:\\\\\\\\|[\\\\/])(?:fsmonitor-watchman|query-watchman)(?:\\.(?:sh|pl|py))?|(?:(?:[A-Za-z]:(?:\\\\\\\\|[\\\\/])|[\\\\/]|~[\\\\/])(?:[A-Za-z0-9_.~ ()-]{1,80}(?:\\\\\\\\|[\\\\/])){0,12})?rs-git-fsmonitor(?:\\.exe)?)\"|'(?:(?:(?:[A-Za-z]:(?:\\\\\\\\|[\\\\/])|[\\\\/]|~[\\\\/])(?:[A-Za-z0-9_.~ ()-]{1,80}(?:\\\\\\\\|[\\\\/])){0,12})?(?:\\.(?:\\\\\\\\|[\\\\/]))?\\.git(?:\\\\\\\\|[\\\\/])hooks(?:\\\\\\\\|[\\\\/])(?:fsmonitor-watchman|query-watchman)(?:\\.(?:sh|pl|py))?|(?:(?:[A-Za-z]:(?:\\\\\\\\|[\\\\/])|[\\\\/]|~[\\\\/])(?:[A-Za-z0-9_.~ ()-]{1,80}(?:\\\\\\\\|[\\\\/])){0,12})?rs-git-fsmonitor(?:\\.exe)?)')[ \\t]*(?:[#;\\r\\n]|$))[^ \\t\\r\\n][^\\r\\n]*"
       file_extensions: [".gitconfig.ini"]
     tags: [git-config, auto-exec, contagious-interview]
 
@@ -1488,7 +1587,13 @@ rules:
     confidence: medium
     pattern:
       type: regex
-      value: "(?:^|[\\r\\n\\]])[ \\t]*sshCommand[ \\t]*=[ \\t]*(?![ \\t]*(?:[#;\\r\\n]|$))(?=[ \\t]*[^ \\t\\r\\n])(?:(?![ \\t]*(?:[\"']?(?:(?:\\/usr\\/bin\\/)?env[ \\t]+)?(?:[A-Za-z]:(?:\\\\\\\\|[\\\\/])|\\/)?(?:[\\w.~-]+(?:\\\\\\\\|[\\\\/])){0,12}(?:ssh|plink|tortoiseplink)(?:\\.exe)?(?=[\"']?(?:[ \\t]|[#;\\r\\n]|$))|\"(?:[A-Za-z]:(?:\\\\\\\\|[\\\\/])|\\/)(?:[\\w .~()-]+(?:\\\\\\\\|[\\\\/])){0,12}(?:ssh|plink|tortoiseplink)(?:\\.exe)?\"(?=[ \\t]|[#;\\r\\n]|$)|'(?:[A-Za-z]:(?:\\\\\\\\|[\\\\/])|\\/)(?:[\\w .~()-]+(?:\\\\\\\\|[\\\\/])){0,12}(?:ssh|plink|tortoiseplink)(?:\\.exe)?'(?=[ \\t]|[#;\\r\\n]|$)|\"\\\\\"(?:[A-Za-z]:(?:\\\\\\\\|[\\\\/])|\\/)(?:[\\w .~()-]+(?:\\\\\\\\|[\\\\/])){0,12}(?:ssh|plink|tortoiseplink)(?:\\.exe)?\\\\\"(?=[ \\t]|\")))[^ \\t\\r\\n][^\\r\\n]*|[^\\r\\n]{0,300}?(?:\"[^\"\\r\\n]*;|'[^'\\r\\n]*;|\\\\;|&&|\\|\\||\\||\\$\\(|`|[ \\t]-F[ \\t]*(?![\"']?(?:(?:\\/dev\\/null|none)(?:[\"']?(?:[ \\t]|[#;\\r\\n]|$))|(?:~[\\\\/]|(?:\\$HOME|\\$\\{HOME\\}|%USERPROFILE%)[\\\\/]|\\/etc\\/ssh\\/|\\/Users\\/|\\/home\\/|[A-Za-z]:(?:\\\\\\\\|[\\\\/])Users(?:\\\\\\\\|[\\\\/]))))[^ \\t\\r\\n]+|(?:^|[\\s\"'=]|-o)LocalCommand[ \\t]*(?:=|[ \\t]+)|(?:^|[\\s\"'=]|-o)ProxyCommand[ \\t]*(?:=[ \\t]*|[ \\t]+)(?!(?:\\\\?[\"'])?(?:(?:[A-Za-z]:(?:\\\\\\\\|[\\\\/])|[\\\\/]|~[\\\\/])(?:[\\w .~()-]+(?:\\\\\\\\|[\\\\/])){0,12})?(?:ssh|cloudflared|nc|ncat|connect|corkscrew)(?:\\.exe)?(?:\\\\?[\"'])?[ \\t]+[^\\r\\n;|&`\\$()]*(?:[\\r\\n]|$)))[^\\r\\n]*)"
+      # 2026-12: The spaces after `=` are taken whole. Giving some back only moved
+      # the 300-character window earlier, and a value that starts with a trigger
+      # already matches the first branch. The one exception is a value that starts
+      # with `-F` and looks like an ssh path (`-F/tmp/x/ssh`): the `-F` check looks
+      # back at the space before it instead of taking it. Same matches, without
+      # quadratic time on a line of spaces.
+      value: "(?:^|[\\r\\n\\]])[ \\t]*sshCommand[ \\t]*=(?=([ \\t]*))\\1(?![ \\t]*(?:[#;\\r\\n]|$))(?=[ \\t]*[^ \\t\\r\\n])(?:(?![ \\t]*(?:[\"']?(?:(?:\\/usr\\/bin\\/)?env[ \\t]+)?(?:[A-Za-z]:(?:\\\\\\\\|[\\\\/])|\\/)?(?:[\\w.~-]+(?:\\\\\\\\|[\\\\/])){0,12}(?:ssh|plink|tortoiseplink)(?:\\.exe)?(?=[\"']?(?:[ \\t]|[#;\\r\\n]|$))|\"(?:[A-Za-z]:(?:\\\\\\\\|[\\\\/])|\\/)(?:[\\w .~()-]+(?:\\\\\\\\|[\\\\/])){0,12}(?:ssh|plink|tortoiseplink)(?:\\.exe)?\"(?=[ \\t]|[#;\\r\\n]|$)|'(?:[A-Za-z]:(?:\\\\\\\\|[\\\\/])|\\/)(?:[\\w .~()-]+(?:\\\\\\\\|[\\\\/])){0,12}(?:ssh|plink|tortoiseplink)(?:\\.exe)?'(?=[ \\t]|[#;\\r\\n]|$)|\"\\\\\"(?:[A-Za-z]:(?:\\\\\\\\|[\\\\/])|\\/)(?:[\\w .~()-]+(?:\\\\\\\\|[\\\\/])){0,12}(?:ssh|plink|tortoiseplink)(?:\\.exe)?\\\\\"(?=[ \\t]|\")))[^ \\t\\r\\n][^\\r\\n]*|[^\\r\\n]{0,300}?(?:\"[^\"\\r\\n]*;|'[^'\\r\\n]*;|\\\\;|&&|\\|\\||\\||\\$\\(|`|(?<=[ \\t])-F[ \\t]*(?![\"']?(?:(?:\\/dev\\/null|none)(?:[\"']?(?:[ \\t]|[#;\\r\\n]|$))|(?:~[\\\\/]|(?:\\$HOME|\\$\\{HOME\\}|%USERPROFILE%)[\\\\/]|\\/etc\\/ssh\\/|\\/Users\\/|\\/home\\/|[A-Za-z]:(?:\\\\\\\\|[\\\\/])Users(?:\\\\\\\\|[\\\\/]))))[^ \\t\\r\\n]+|(?:^|[\\s\"'=]|-o)LocalCommand[ \\t]*(?:=|[ \\t]+)|(?:^|[\\s\"'=]|-o)ProxyCommand[ \\t]*(?:=[ \\t]*|[ \\t]+)(?!(?:\\\\?[\"'])?(?:(?:[A-Za-z]:(?:\\\\\\\\|[\\\\/])|[\\\\/]|~[\\\\/])(?:[\\w .~()-]+(?:\\\\\\\\|[\\\\/])){0,12})?(?:ssh|cloudflared|nc|ncat|connect|corkscrew)(?:\\.exe)?(?:\\\\?[\"'])?[ \\t]+[^\\r\\n;|&`\\$()]*(?:[\\r\\n]|$)))[^\\r\\n]*)"
       file_extensions: [".gitconfig.ini"]
     tags: [git-config, auto-exec, contagious-interview]
 
@@ -1503,7 +1608,10 @@ rules:
     confidence: low
     pattern:
       type: regex
-      value: "(?:^|[\\r\\n\\]])[ \\t]*hooksPath[ \\t]*=[ \\t]*(?![ \\t]*(?:[#;\\r\\n]|$))(?![ \\t]*(?:(?:\"(?:\\.\\/)?(?:\\.git\\/hooks|\\.husky(?:\\/_)?)\\/?\"|'(?:\\.\\/)?(?:\\.git\\/hooks|\\.husky(?:\\/_)?)\\/?'|(?:\\.\\/)?(?:\\.git\\/hooks|\\.husky(?:\\/_)?)\\/?))[ \\t]*(?:[#;\\r\\n]|$))[^ \\t\\r\\n][^\\r\\n]*"
+      # 2026-12: The spaces after `=` are taken whole. The value has to start right
+      # after them, so giving some back never matched; it only made a line of spaces
+      # take quadratic time. Same matches.
+      value: "(?:^|[\\r\\n\\]])[ \\t]*hooksPath[ \\t]*=(?=([ \\t]*))\\1(?![ \\t]*(?:[#;\\r\\n]|$))(?![ \\t]*(?:(?:\"(?:\\.\\/)?(?:\\.git\\/hooks|\\.husky(?:\\/_)?)\\/?\"|'(?:\\.\\/)?(?:\\.git\\/hooks|\\.husky(?:\\/_)?)\\/?'|(?:\\.\\/)?(?:\\.git\\/hooks|\\.husky(?:\\/_)?)\\/?))[ \\t]*(?:[#;\\r\\n]|$))[^ \\t\\r\\n][^\\r\\n]*"
       file_extensions: [".gitconfig.ini"]
     tags: [git-config, git-hooks, auto-exec]
 

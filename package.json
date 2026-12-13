@@ -10,7 +10,8 @@
   "scripts": {
     "build": "tsx scripts/build.ts",
     "validate": "tsx scripts/validate.ts",
-    "test": "tsx scripts/test-git-config-rules.ts",
+    "test": "tsx scripts/test-git-config-rules.ts && tsx scripts/test-linear-rules.ts && node scripts/regex-timing.mjs",
+    "timing": "node scripts/regex-timing.mjs",
     "build:osv": "tsx scripts/build-osv-feed.ts"
   },
   "devDependencies": {
