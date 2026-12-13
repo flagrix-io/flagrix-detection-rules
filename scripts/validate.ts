@@ -8,12 +8,40 @@
  */
 
 import { readFileSync, existsSync } from "node:fs"
-import { join, dirname } from "node:path"
+import { join, dirname, resolve } from "node:path"
 import { fileURLToPath } from "node:url"
 import Ajv from "ajv"
 
 const __dirname = dirname(fileURLToPath(import.meta.url))
 const ROOT = join(__dirname, "..")
+
+/**
+ * Find human-facing text fields that end with whitespace or carry Unicode
+ * control characters (`\p{Cc}`, covering C0, DEL, and C1 `U+0080`–`U+009F`).
+ * Rule patterns are regex source and are skipped.
+ */
+export function findTextProblems(signatures: unknown): string[] {
+  const textProblems: string[] = []
+  const checkText = (value: unknown, path: string): void => {
+    if (typeof value === "string") {
+      if (/\s$/.test(value)) textProblems.push(`${path}: ends with whitespace ${JSON.stringify(value.slice(-12))}`)
+      else if (/\p{Cc}/u.test(value)) textProblems.push(`${path}: contains a control character`)
+      return
+    }
+    if (Array.isArray(value)) {
+      value.forEach((item, i) => checkText(item, `${path}/${i}`))
+      return
+    }
+    if (value && typeof value === "object") {
+      for (const [key, item] of Object.entries(value)) {
+        if (key === "pattern" && path.startsWith("/yaraRules/")) continue
+        checkText(item, `${path}/${key}`)
+      }
+    }
+  }
+  checkText(signatures, "")
+  return textProblems
+}
 
 function validate(): void {
   const signaturesPath = join(ROOT, "signatures.json")
@@ -36,6 +64,18 @@ function validate(): void {
     for (const error of validate.errors || []) {
       console.error(`  ${error.instancePath || "/"}: ${error.message}`)
     }
+    process.exit(1)
+  }
+
+  // Text that reaches the user (names, descriptions, recommendations, ids,
+  // tags) must not end with whitespace or carry control characters: a YAML
+  // block scalar without `-` leaves a trailing newline that consumers render
+  // as-is. Rule patterns are regex source and are skipped.
+  const textProblems = findTextProblems(signatures)
+  if (textProblems.length > 0) {
+    console.error("Validation FAILED: text fields with trailing whitespace or control characters:")
+    for (const problem of textProblems) console.error(`  ${problem}`)
+    console.error("Use `>-` or `|-` for multi-line YAML text, then run `npm run build`.")
     process.exit(1)
   }
 
@@ -83,4 +123,7 @@ function validate(): void {
   }
 }
 
-validate()
+const isMain = process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)
+if (isMain) {
+  validate()
+}
