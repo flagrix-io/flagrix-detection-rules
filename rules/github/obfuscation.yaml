@@ -5,7 +5,7 @@ description: "Patterns specifically targeting code obfuscation techniques used t
 rules:
   - id: OBF_BASE64_HEAVY
     name: Heavy Base64 Encoding
-    description: >
+    description: >-
       6+ base64 strings of 50+ chars in a single file. Base64 is a legitimate encoding,
       but excessive use in source code is a red flag — it's the most common way to hide
       malicious payloads, C2 URLs, and commands from static analysis.
@@ -32,7 +32,7 @@ rules:
 
   - id: OBF_HEX_STRINGS
     name: Extensive Hex-Encoded Strings
-    description: >
+    description: >-
       10+ runs of differing hex escape sequences (\xNN) in a single file. Hex encoding
       hides the actual string content from developers, often used to conceal URLs,
       commands, or shellcode.
@@ -56,7 +56,7 @@ rules:
 
   - id: OBF_EVAL
     name: eval() Usage
-    description: >
+    description: >-
       eval() executes arbitrary dynamic code. While there are legitimate uses, eval()
       is the #1 technique for executing hidden malicious payloads.
     severity: medium
@@ -86,7 +86,7 @@ rules:
 
   - id: OBF_NEW_FUNCTION
     name: new Function() Constructor
-    description: >
+    description: >-
       new Function() creates and executes dynamic code similar to eval(). Used to
       hide malicious logic that bypasses some static analysis tools.
     severity: medium
@@ -102,7 +102,7 @@ rules:
 
   - id: OBF_SETTIMEOUT_STRING
     name: setTimeout/setInterval with String Argument
-    description: >
+    description: >-
       Passing a string to setTimeout/setInterval executes it as code (like eval).
       A common obfuscation technique: setTimeout("maliciousCode()", 0)
     severity: medium
@@ -116,7 +116,7 @@ rules:
 
   - id: OBF_LONG_LINE
     name: Suspiciously Long Line
-    description: >
+    description: >-
       Lines over 5000 characters. Normal source code lines are under 120 chars.
       Attackers put malicious code thousands of characters to the right of a comment
       or visible code, past the visible area of most code editors.
@@ -130,7 +130,7 @@ rules:
 
   - id: OBF_LONG_LINE_CRITICAL
     name: Long Line with Suspicious Patterns
-    description: >
+    description: >-
       Lines over 5000 characters that also contain eval, exec, fetch, XMLHttpRequest,
       child_process, atob, or fromCharCode. This is a critical indicator that malicious
       code is intentionally hidden at the end of a long line.
@@ -156,7 +156,7 @@ rules:
 
   - id: OBF_FROMCHARCODE
     name: String.fromCharCode Obfuscation
-    description: >
+    description: >-
       Constructs strings from char codes (e.g., String.fromCharCode(101,118,97,108) = "eval").
       Classic technique to hide malicious keywords from simple string scanning.
     severity: medium
@@ -170,7 +170,7 @@ rules:
 
   - id: OBF_CHARCODE_ARRAY
     name: Large Character Code Array
-    description: >
+    description: >-
       Array of 20+ numbers that look like char codes. Used as an alternative to
       fromCharCode to build malicious strings character by character.
     severity: medium

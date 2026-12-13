@@ -70,7 +70,7 @@ packages:
     severity: high
     source: npm-audit
     version: "3.3.6"
-    description: >
+    description: >-
       Compromised version of the popular event-stream package (v3.3.6) — contained
       cryptocurrency wallet stealing payload targeting Copay Bitcoin wallet
     added: "2018-11-26"
@@ -221,7 +221,7 @@ packages:
     severity: critical
     source: shai-hulud
     version: "0.5.144"
-    description: >
+    description: >-
       Compromised release (Oct 8, 2026). preinstall runs lib/setup.mjs, which fetches Bun and runs
       Math_Symbol.js — Shai-Hulud stealer/worm with a gh-token-monitor wiper. 0.5.143 is clean.
     added: "2026-10-19"
