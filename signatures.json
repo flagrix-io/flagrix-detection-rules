@@ -1,6 +1,6 @@
 {
   "version": "2026.12.13.002",
-  "lastUpdated": "2026-12-14T21:11:57.196Z",
+  "lastUpdated": "2026-12-14T21:19:37.960Z",
   "maliciousPackages": [
     {
       "name": "beavertail",
@@ -599,7 +599,7 @@
     {
       "id": "HARDCODED_DB_CONNECTION",
       "name": "Hardcoded Database Connection String",
-      "pattern": "(?=((?:mongo|postgres:\\/\\/)(?<!(?:mongo|postgres:\\/\\/)[^@\\s]*?(?:mongo|postgres:\\/\\/))[^@\\s](?=([^@\\s:]*))\\2:(?=([^@\\s]+))\\3@))\\1(?<!(?:(?:(?:(?:^|\\n)[ \\t]*(?:\\/\\/|#)|[ \\t](?:\\/\\/|#))|(?:mongo|postgres:\\/\\/)[^@\\s][^@\\s:]*:[^@\\s]+@)[^\\n]*?|(?:^|\\n)[ \\t]*(?:\\/\\*|\\*(?!\\/))(?:(?!\\*\\/)[^\\n])*?)\\1)",
+      "pattern": "(?=((?:mongo|postgres:\\/\\/)(?<!(?:mongo|postgres:\\/\\/)[^@\\s]*?(?:mongo|postgres:\\/\\/))[^@\\s](?=([^@\\s:]*))\\2:(?=([^@\\s]+))\\3@))\\1(?<!(?:(?:(?:^|\\n)[ \\t]*(?:\\/\\*|\\*(?!\\/)|\\/\\/|#)|[ \\t](?:\\/\\/|#))|(?:mongo|postgres:\\/\\/)[^@\\s][^@\\s:]*:[^@\\s]+@)(?:(?!\\*\\/)[^\\n])*?\\1)",
       "description": "MongoDB or PostgreSQL connection string with credentials embedded",
       "tags": [
         "secrets",
@@ -679,7 +679,7 @@
     {
       "id": "NETWORK_PASTEBIN",
       "name": "Pastebin URL",
-      "pattern": "(?=((?<![\\w-])(?:www\\.)?(?:pastebin\\.com|hastebin\\.com|paste\\.ee|rentry\\.(?:co|org)|paste\\.rs|jsonkeeper\\.com|jsonsilo\\.com|api\\.npoint\\.io|(?:api\\.)?jsonbin\\.io)\\/[a-zA-Z0-9]+))\\1(?<!(?:(?:(?:(?:^|\\n)[ \\t]*(?:\\/\\/|#)|[ \\t](?:\\/\\/|#))|(?<![\\w-])(?:www\\.)?(?:pastebin\\.com|hastebin\\.com|paste\\.ee|rentry\\.(?:co|org)|paste\\.rs|jsonkeeper\\.com|jsonsilo\\.com|api\\.npoint\\.io|(?:api\\.)?jsonbin\\.io)\\/[a-zA-Z0-9])[^\\n]*?|(?:^|\\n)[ \\t]*(?:\\/\\*|\\*(?!\\/))(?:(?!\\*\\/)[^\\n])*?)\\1)",
+      "pattern": "(?=((?<![\\w-])(?:www\\.)?(?:pastebin\\.com|hastebin\\.com|paste\\.ee|rentry\\.(?:co|org)|paste\\.rs|jsonkeeper\\.com|jsonsilo\\.com|api\\.npoint\\.io|(?:api\\.)?jsonbin\\.io)\\/[a-zA-Z0-9]+))\\1(?<!(?:(?:(?:^|\\n)[ \\t]*(?:\\/\\*|\\*(?!\\/)|\\/\\/|#)|[ \\t](?:\\/\\/|#))|(?<![\\w-])(?:www\\.)?(?:pastebin\\.com|hastebin\\.com|paste\\.ee|rentry\\.(?:co|org)|paste\\.rs|jsonkeeper\\.com|jsonsilo\\.com|api\\.npoint\\.io|(?:api\\.)?jsonbin\\.io)\\/[a-zA-Z0-9])(?:(?!\\*\\/)[^\\n])*?\\1)",
       "description": "Paste / JSON-storage URL (pastebin, rentry, jsonkeeper, jsonsilo, npoint, jsonbin) — often hosts second-stage payloads",
       "tags": [
         "network",
@@ -707,7 +707,7 @@
     {
       "id": "NETWORK_URL_SHORTENER",
       "name": "URL Shortener in Code",
-      "pattern": "(?=((?<![\\w.-])(?:bit\\.ly|tinyurl\\.com|t\\.co|short\\.gy|is\\.gd|cutt\\.ly|rebrand\\.ly|shorturl\\.at|tiny\\.cc|rb\\.gy|t\\.ly)\\/[a-zA-Z0-9]+))\\1(?<!(?:(?:(?:(?:^|\\n)[ \\t]*(?:\\/\\/|#)|[ \\t](?:\\/\\/|#))|(?<![\\w.-])(?:bit\\.ly|tinyurl\\.com|t\\.co|short\\.gy|is\\.gd|cutt\\.ly|rebrand\\.ly|shorturl\\.at|tiny\\.cc|rb\\.gy|t\\.ly)\\/[a-zA-Z0-9])[^\\n]*?|(?:^|\\n)[ \\t]*(?:\\/\\*|\\*(?!\\/))(?:(?!\\*\\/)[^\\n])*?)\\1)",
+      "pattern": "(?=((?<![\\w.-])(?:bit\\.ly|tinyurl\\.com|t\\.co|short\\.gy|is\\.gd|cutt\\.ly|rebrand\\.ly|shorturl\\.at|tiny\\.cc|rb\\.gy|t\\.ly)\\/[a-zA-Z0-9]+))\\1(?<!(?:(?:(?:^|\\n)[ \\t]*(?:\\/\\*|\\*(?!\\/)|\\/\\/|#)|[ \\t](?:\\/\\/|#))|(?<![\\w.-])(?:bit\\.ly|tinyurl\\.com|t\\.co|short\\.gy|is\\.gd|cutt\\.ly|rebrand\\.ly|shorturl\\.at|tiny\\.cc|rb\\.gy|t\\.ly)\\/[a-zA-Z0-9])(?:(?!\\*\\/)[^\\n])*?\\1)",
       "description": "Shortened URLs (bit.ly, tinyurl) in source code — obfuscates actual destination",
       "tags": [
         "network",
@@ -735,7 +735,7 @@
     {
       "id": "NETWORK_SUSPICIOUS_TLD",
       "name": "Suspicious Domain TLD",
-      "pattern": "(?=(https?:\\/\\/(?:[a-zA-Z0-9-]+\\.)+(?:tk|ml|ga|cf|gq|onion|xyz|top|icu|cfd|sbs|cyou|buzz|rest|zip|mov)(?=[\\/:?#\"'\\x60\\s)]|$)))\\1(?<!(?:(?:(?:(?:^|\\n)[ \\t]*(?:\\/\\/|#)|[ \\t](?:\\/\\/|#))|https?:\\/\\/(?:[a-zA-Z0-9-]+\\.)+(?:tk|ml|ga|cf|gq|onion|xyz|top|icu|cfd|sbs|cyou|buzz|rest|zip|mov)(?=[\\/:?#\"'\\x60\\s)]|$))[^\\n]*?|(?:^|\\n)[ \\t]*(?:\\/\\*|\\*(?!\\/))(?:(?!\\*\\/)[^\\n])*?)\\1)",
+      "pattern": "(?=(https?:\\/\\/(?:[a-zA-Z0-9-]+\\.)+(?:tk|ml|ga|cf|gq|onion|xyz|top|icu|cfd|sbs|cyou|buzz|rest|zip|mov)(?=[\\/:?#\"'\\x60\\s)]|$)))\\1(?<!(?:(?:(?:^|\\n)[ \\t]*(?:\\/\\*|\\*(?!\\/)|\\/\\/|#)|[ \\t](?:\\/\\/|#))|https?:\\/\\/(?:[a-zA-Z0-9-]+\\.)+(?:tk|ml|ga|cf|gq|onion|xyz|top|icu|cfd|sbs|cyou|buzz|rest|zip|mov)(?=[\\/:?#\"'\\x60\\s)]|$))(?:(?!\\*\\/)[^\\n])*?\\1)",
       "description": "URLs on free/abused TLDs (.tk .ml .ga .cf .gq .onion .xyz .top .icu .cfd .sbs .cyou .buzz .rest .zip .mov)",
       "tags": [
         "network",
@@ -813,7 +813,7 @@
     {
       "id": "EXFIL_COOKIE",
       "name": "Cookie Access",
-      "pattern": "(?:fetch\\s*\\(|sendBeacon\\s*\\(|XMLHttpRequest|new\\s+Image\\b|\\baxios\\b|new\\s+WebSocket\\b|\\$\\.(?:post|ajax|get)\\s*\\()(?:(?!(?:fetch\\s*\\(|sendBeacon\\s*\\(|XMLHttpRequest|new\\s+Image\\b|\\baxios\\b|new\\s+WebSocket\\b|\\$\\.(?:post|ajax|get)\\s*\\())[\\s\\S]){0,1000}?document\\.cookie(?!\\s*=(?!=))(?<!(?:(?:(?:(?:^|\\n)[ \\t]*(?:\\/\\/|#)|[ \\t](?:\\/\\/|#))|(?:(?:fetch\\s*\\(|sendBeacon\\s*\\(|XMLHttpRequest|new\\s+Image\\b|\\baxios\\b|new\\s+WebSocket\\b|\\$\\.(?:post|ajax|get)\\s*\\()[\\s\\S]{0,1000}?document\\.cookie(?!\\s*=(?!=))|document\\.cookie(?!\\s*=(?!=))(?=[\\s\\S]{0,1000}?(?:fetch\\s*\\(|sendBeacon\\s*\\(|XMLHttpRequest|new\\s+Image\\b|\\baxios\\b|new\\s+WebSocket\\b|\\$\\.(?:post|ajax|get)\\s*\\())))(?:(?!document\\.cookie(?!\\s*=(?!=)))[^\\n])*?|(?:^|\\n)[ \\t]*(?:\\/\\*|\\*(?!\\/))(?:(?!\\*\\/|document\\.cookie(?!\\s*=(?!=)))[^\\n])*?)document\\.cookie)|document\\.cookie(?!\\s*=(?!=))(?=[\\s\\S]{0,1000}?(?:fetch\\s*\\(|sendBeacon\\s*\\(|XMLHttpRequest|new\\s+Image\\b|\\baxios\\b|new\\s+WebSocket\\b|\\$\\.(?:post|ajax|get)\\s*\\())(?<!(?:(?:(?:(?:^|\\n)[ \\t]*(?:\\/\\/|#)|[ \\t](?:\\/\\/|#))|(?:(?:fetch\\s*\\(|sendBeacon\\s*\\(|XMLHttpRequest|new\\s+Image\\b|\\baxios\\b|new\\s+WebSocket\\b|\\$\\.(?:post|ajax|get)\\s*\\()[\\s\\S]{0,1000}?document\\.cookie(?!\\s*=(?!=))|document\\.cookie(?!\\s*=(?!=))(?=[\\s\\S]{0,1000}?(?:fetch\\s*\\(|sendBeacon\\s*\\(|XMLHttpRequest|new\\s+Image\\b|\\baxios\\b|new\\s+WebSocket\\b|\\$\\.(?:post|ajax|get)\\s*\\())))(?:(?!document\\.cookie(?!\\s*=(?!=)))[^\\n])*?|(?:^|\\n)[ \\t]*(?:\\/\\*|\\*(?!\\/))(?:(?!\\*\\/|document\\.cookie(?!\\s*=(?!=)))[^\\n])*?)document\\.cookie)[\\s\\S]{0,1000}?(?:fetch\\s*\\(|sendBeacon\\s*\\(|XMLHttpRequest|new\\s+Image\\b|\\baxios\\b|new\\s+WebSocket\\b|\\$\\.(?:post|ajax|get)\\s*\\()",
+      "pattern": "(?:fetch\\s*\\(|sendBeacon\\s*\\(|XMLHttpRequest|new\\s+Image\\b|\\baxios\\b|new\\s+WebSocket\\b|\\$\\.(?:post|ajax|get)\\s*\\()(?:(?!(?:fetch\\s*\\(|sendBeacon\\s*\\(|XMLHttpRequest|new\\s+Image\\b|\\baxios\\b|new\\s+WebSocket\\b|\\$\\.(?:post|ajax|get)\\s*\\())[\\s\\S]){0,1000}?document\\.cookie(?!\\s*=(?!=))(?<!(?:(?:(?:^|\\n)[ \\t]*(?:\\/\\*|\\*(?!\\/)|\\/\\/|#)|[ \\t](?:\\/\\/|#))|(?:(?:fetch\\s*\\(|sendBeacon\\s*\\(|XMLHttpRequest|new\\s+Image\\b|\\baxios\\b|new\\s+WebSocket\\b|\\$\\.(?:post|ajax|get)\\s*\\()[\\s\\S]{0,1000}?document\\.cookie(?!\\s*=(?!=))|document\\.cookie(?!\\s*=(?!=))(?=[\\s\\S]{0,1000}?(?:fetch\\s*\\(|sendBeacon\\s*\\(|XMLHttpRequest|new\\s+Image\\b|\\baxios\\b|new\\s+WebSocket\\b|\\$\\.(?:post|ajax|get)\\s*\\())))(?:(?!\\*\\/|document\\.cookie(?!\\s*=(?!=)))[^\\n])*?document\\.cookie)|document\\.cookie(?!\\s*=(?!=))(?=[\\s\\S]{0,1000}?(?:fetch\\s*\\(|sendBeacon\\s*\\(|XMLHttpRequest|new\\s+Image\\b|\\baxios\\b|new\\s+WebSocket\\b|\\$\\.(?:post|ajax|get)\\s*\\())(?<!(?:(?:(?:^|\\n)[ \\t]*(?:\\/\\*|\\*(?!\\/)|\\/\\/|#)|[ \\t](?:\\/\\/|#))|(?:(?:fetch\\s*\\(|sendBeacon\\s*\\(|XMLHttpRequest|new\\s+Image\\b|\\baxios\\b|new\\s+WebSocket\\b|\\$\\.(?:post|ajax|get)\\s*\\()[\\s\\S]{0,1000}?document\\.cookie(?!\\s*=(?!=))|document\\.cookie(?!\\s*=(?!=))(?=[\\s\\S]{0,1000}?(?:fetch\\s*\\(|sendBeacon\\s*\\(|XMLHttpRequest|new\\s+Image\\b|\\baxios\\b|new\\s+WebSocket\\b|\\$\\.(?:post|ajax|get)\\s*\\())))(?:(?!\\*\\/|document\\.cookie(?!\\s*=(?!=)))[^\\n])*?document\\.cookie)[\\s\\S]{0,1000}?(?:fetch\\s*\\(|sendBeacon\\s*\\(|XMLHttpRequest|new\\s+Image\\b|\\baxios\\b|new\\s+WebSocket\\b|\\$\\.(?:post|ajax|get)\\s*\\()",
       "description": "Reads document.cookie next to a network call — can send session tokens off the page",
       "tags": [
         "exfiltration",
