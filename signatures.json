@@ -1,6 +1,6 @@
 {
-  "version": "2026.12.13.002",
-  "lastUpdated": "2026-12-14T21:19:37.960Z",
+  "version": "2026.12.14.001",
+  "lastUpdated": "2026-12-14T21:33:09.872Z",
   "maliciousPackages": [
     {
       "name": "beavertail",
