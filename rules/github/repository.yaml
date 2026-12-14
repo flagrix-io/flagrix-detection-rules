@@ -269,9 +269,9 @@ rules:
       # `mongo`/`postgres://` in a stretch without `@` or spaces scans it, and
       # `user:pass@` is found in one pass (`mongodb+srv://` and `mongo:` start the
       # same way, at `mongo`). Same matches otherwise.
-      # 2026-12: Stop the comment / earlier-match lookback at `*/`, so a closed
-      # block comment (even one containing an example IOC like `/* mongo:a:b@ */`)
-      # never suppresses a real connection string later on the same line.
+      # 2026-12: Stop the lookback at `*/`, so a closed block comment (even one
+      # with an example URI like `/* mongo:a:b@ */`) doesn't hide a real URI
+      # later on the same line.
       value: "(?=((?:mongo|postgres:\\/\\/)(?<!(?:mongo|postgres:\\/\\/)[^@\\s]*?(?:mongo|postgres:\\/\\/))[^@\\s](?=([^@\\s:]*))\\2:(?=([^@\\s]+))\\3@))\\1(?<!(?:(?:(?:^|\\n)[ \\t]*(?:\\/\\*|\\*(?!\\/)|\\/\\/|#)|[ \\t](?:\\/\\/|#))|(?:mongo|postgres:\\/\\/)[^@\\s][^@\\s:]*:[^@\\s]+@)(?:(?!\\*\\/)[^\\n])*?\\1)"
       file_extensions: [".js", ".jsx", ".mjs", ".cjs", ".ts", ".tsx", ".py", ".rb", ".php", ".go", ".env"]
     tags: [secrets, database, credentials]
@@ -315,9 +315,8 @@ rules:
       # earlier paste URL on the same line, not to the line start for every match,
       # which was quadratic on a long line of matches. A line matches exactly when
       # it did; a line with several now reports only its first.
-      # 2026-12: Stop the comment / earlier-match lookback at `*/`, so a closed
-      # block comment (even containing an example URL) never hides a real URL later
-      # on the same line.
+      # 2026-12: Stop the lookback at `*/`, so a closed block comment doesn't
+      # hide a real paste URL later on the same line.
       value: "(?=((?<![\\w-])(?:www\\.)?(?:pastebin\\.com|hastebin\\.com|paste\\.ee|rentry\\.(?:co|org)|paste\\.rs|jsonkeeper\\.com|jsonsilo\\.com|api\\.npoint\\.io|(?:api\\.)?jsonbin\\.io)\\/[a-zA-Z0-9]+))\\1(?<!(?:(?:(?:^|\\n)[ \\t]*(?:\\/\\*|\\*(?!\\/)|\\/\\/|#)|[ \\t](?:\\/\\/|#))|(?<![\\w-])(?:www\\.)?(?:pastebin\\.com|hastebin\\.com|paste\\.ee|rentry\\.(?:co|org)|paste\\.rs|jsonkeeper\\.com|jsonsilo\\.com|api\\.npoint\\.io|(?:api\\.)?jsonbin\\.io)\\/[a-zA-Z0-9])(?:(?!\\*\\/)[^\\n])*?\\1)"
       file_extensions: [".js", ".jsx", ".mjs", ".cjs", ".ts", ".tsx", ".py", ".rb", ".php", ".go", ".sh", ".ps1", ".psm1", ".json"]
     tags: [network, pastebin, payload-hosting]
@@ -338,8 +337,8 @@ rules:
       # earlier short URL on the same line, not to the line start for every match,
       # which was quadratic on a long line of matches. A line matches exactly when
       # it did; a line with several now reports only its first.
-      # 2026-12: Stop the comment / earlier-match lookback at `*/`, so a closed
-      # block comment never hides a real URL later on the same line.
+      # 2026-12: Stop the lookback at `*/`, so a closed block comment doesn't
+      # hide a real URL later on the same line.
       value: "(?=((?<![\\w.-])(?:bit\\.ly|tinyurl\\.com|t\\.co|short\\.gy|is\\.gd|cutt\\.ly|rebrand\\.ly|shorturl\\.at|tiny\\.cc|rb\\.gy|t\\.ly)\\/[a-zA-Z0-9]+))\\1(?<!(?:(?:(?:^|\\n)[ \\t]*(?:\\/\\*|\\*(?!\\/)|\\/\\/|#)|[ \\t](?:\\/\\/|#))|(?<![\\w.-])(?:bit\\.ly|tinyurl\\.com|t\\.co|short\\.gy|is\\.gd|cutt\\.ly|rebrand\\.ly|shorturl\\.at|tiny\\.cc|rb\\.gy|t\\.ly)\\/[a-zA-Z0-9])(?:(?!\\*\\/)[^\\n])*?\\1)"
       file_extensions: [".js", ".jsx", ".mjs", ".cjs", ".ts", ".tsx", ".py", ".rb", ".php", ".go", ".sh", ".ps1", ".psm1", ".json"]
     tags: [network, url-shortener, obfuscation]
@@ -361,8 +360,8 @@ rules:
       # earlier URL on the same line, not to the line start for every match, which
       # was quadratic on a long line of matches. A line matches exactly when it did;
       # a line with several now reports only its first.
-      # 2026-12: Stop the comment / earlier-match lookback at `*/`, so a closed
-      # block comment never hides a real URL later on the same line.
+      # 2026-12: Stop the lookback at `*/`, so a closed block comment doesn't
+      # hide a real URL later on the same line.
       value: "(?=(https?:\\/\\/(?:[a-zA-Z0-9-]+\\.)+(?:tk|ml|ga|cf|gq|onion|xyz|top|icu|cfd|sbs|cyou|buzz|rest|zip|mov)(?=[\\/:?#\"'\\x60\\s)]|$)))\\1(?<!(?:(?:(?:^|\\n)[ \\t]*(?:\\/\\*|\\*(?!\\/)|\\/\\/|#)|[ \\t](?:\\/\\/|#))|https?:\\/\\/(?:[a-zA-Z0-9-]+\\.)+(?:tk|ml|ga|cf|gq|onion|xyz|top|icu|cfd|sbs|cyou|buzz|rest|zip|mov)(?=[\\/:?#\"'\\x60\\s)]|$))(?:(?!\\*\\/)[^\\n])*?\\1)"
       file_extensions: [".js", ".jsx", ".mjs", ".cjs", ".ts", ".tsx", ".py", ".rb", ".php", ".go", ".sh", ".ps1", ".psm1", ".json"]
     tags: [network, suspicious-domain, malware-hosting]
@@ -412,9 +411,8 @@ rules:
       # commented too, so this read is skipped. If it has none, this read counts as
       # not commented: a long commented line can now match, never the other way
       # round.
-      # 2026-12: Stop the comment / earlier-read lookback at `*/`, so a closed
-      # block comment (even mentioning `document.cookie`) never hides a real read
-      # later on the same line.
+      # 2026-12: Stop the lookback at `*/`, so a closed block comment (even one
+      # mentioning `document.cookie`) doesn't hide a real read later on the line.
       value: "(?:fetch\\s*\\(|sendBeacon\\s*\\(|XMLHttpRequest|new\\s+Image\\b|\\baxios\\b|new\\s+WebSocket\\b|\\$\\.(?:post|ajax|get)\\s*\\()(?:(?!(?:fetch\\s*\\(|sendBeacon\\s*\\(|XMLHttpRequest|new\\s+Image\\b|\\baxios\\b|new\\s+WebSocket\\b|\\$\\.(?:post|ajax|get)\\s*\\())[\\s\\S]){0,1000}?document\\.cookie(?!\\s*=(?!=))(?<!(?:(?:(?:^|\\n)[ \\t]*(?:\\/\\*|\\*(?!\\/)|\\/\\/|#)|[ \\t](?:\\/\\/|#))|(?:(?:fetch\\s*\\(|sendBeacon\\s*\\(|XMLHttpRequest|new\\s+Image\\b|\\baxios\\b|new\\s+WebSocket\\b|\\$\\.(?:post|ajax|get)\\s*\\()[\\s\\S]{0,1000}?document\\.cookie(?!\\s*=(?!=))|document\\.cookie(?!\\s*=(?!=))(?=[\\s\\S]{0,1000}?(?:fetch\\s*\\(|sendBeacon\\s*\\(|XMLHttpRequest|new\\s+Image\\b|\\baxios\\b|new\\s+WebSocket\\b|\\$\\.(?:post|ajax|get)\\s*\\())))(?:(?!\\*\\/|document\\.cookie(?!\\s*=(?!=)))[^\\n])*?document\\.cookie)|document\\.cookie(?!\\s*=(?!=))(?=[\\s\\S]{0,1000}?(?:fetch\\s*\\(|sendBeacon\\s*\\(|XMLHttpRequest|new\\s+Image\\b|\\baxios\\b|new\\s+WebSocket\\b|\\$\\.(?:post|ajax|get)\\s*\\())(?<!(?:(?:(?:^|\\n)[ \\t]*(?:\\/\\*|\\*(?!\\/)|\\/\\/|#)|[ \\t](?:\\/\\/|#))|(?:(?:fetch\\s*\\(|sendBeacon\\s*\\(|XMLHttpRequest|new\\s+Image\\b|\\baxios\\b|new\\s+WebSocket\\b|\\$\\.(?:post|ajax|get)\\s*\\()[\\s\\S]{0,1000}?document\\.cookie(?!\\s*=(?!=))|document\\.cookie(?!\\s*=(?!=))(?=[\\s\\S]{0,1000}?(?:fetch\\s*\\(|sendBeacon\\s*\\(|XMLHttpRequest|new\\s+Image\\b|\\baxios\\b|new\\s+WebSocket\\b|\\$\\.(?:post|ajax|get)\\s*\\())))(?:(?!\\*\\/|document\\.cookie(?!\\s*=(?!=)))[^\\n])*?document\\.cookie)[\\s\\S]{0,1000}?(?:fetch\\s*\\(|sendBeacon\\s*\\(|XMLHttpRequest|new\\s+Image\\b|\\baxios\\b|new\\s+WebSocket\\b|\\$\\.(?:post|ajax|get)\\s*\\()"
       file_extensions: [".js", ".jsx", ".mjs", ".cjs", ".ts", ".tsx"]
     tags: [exfiltration, cookies, session-theft]
