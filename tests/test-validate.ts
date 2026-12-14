@@ -1,5 +1,5 @@
 import assert from "node:assert/strict"
-import { findTextProblems } from "./validate.js"
+import { findTextProblems } from "../scripts/validate.js"
 
 const base = {
   version: "2026.12.13.001",

@@ -1,6 +1,6 @@
 {
   "version": "2026.12.13.002",
-  "lastUpdated": "2026-12-13T20:58:23.268Z",
+  "lastUpdated": "2026-12-14T20:57:49.584Z",
   "maliciousPackages": [
     {
       "name": "beavertail",
@@ -923,7 +923,7 @@
     {
       "id": "FILE_ACCESS_CREDENTIALS",
       "name": "SSH/AWS Credentials File Access",
-      "pattern": "(?=(?:fs\\.read|readFileSync|readFile)\\s*\\()(?<!(?:fs\\.read|readFileSync|readFile)\\s*\\([^)]*?)(?:fs\\.read|readFileSync|readFile)\\s*\\([^)]*(?:\\.ssh|\\.aws|\\.gnupg|\\.docker|id_rsa|credentials)",
+      "pattern": "(?=(?:fs\\.read|readFileSync|readFile)\\s*\\()(?<!(?:fs\\.read|readFileSync|readFile)\\s*\\([^)\\n]*?)(?:(?=(?:fs\\.read|readFileSync|readFile)\\s*\\([^)\\n]*(?:\\.ssh|\\.aws|\\.gnupg|\\.docker|id_rsa|credentials))(?<!(?:(?:(?:^|\\n)[ \\t]*(?:\\/?\\*|\\/\\/|#)|[ \\t](?:\\/\\/|#))|(?:fs\\.read|readFileSync|readFile)\\s*\\((?:(?!(?:\\.ssh|\\.aws|\\.gnupg|\\.docker|id_rsa|credentials))[^)\\n])*(?:\\.ssh|\\.aws|\\.gnupg|\\.docker|id_rsa|credentials))[^\\n]*?)(?:fs\\.read|readFileSync|readFile)\\s*\\([^)\\n]*(?:\\.ssh|\\.aws|\\.gnupg|\\.docker|id_rsa|credentials)|(?=(?:fs\\.read|readFileSync|readFile)\\s*\\([^)\\n]*\\n)(?<!(?:(?:^|\\n)[ \\t]*(?:\\/?\\*|\\/\\/|#)|[ \\t](?:\\/\\/|#))[^\\n]*?)(?<!(?<!(?:(?:(?:^|\\n)[ \\t]*(?:\\/?\\*|\\/\\/|#)|[ \\t](?:\\/\\/|#))|(?:fs\\.read|readFileSync|readFile)\\s*\\([^)\\n]*)[^\\n]*?)(?:fs\\.read|readFileSync|readFile)\\s*\\([^)]*?)(?:fs\\.read|readFileSync|readFile)\\s*\\([^)\\n]*\\n[^)]*(?:\\.ssh|\\.aws|\\.gnupg|\\.docker|id_rsa|credentials))",
       "description": "Reads ~/.ssh/, ~/.aws/, id_rsa, or credentials files — credential theft",
       "tags": [
         "file-access",
@@ -945,7 +945,7 @@
     {
       "id": "FILE_ACCESS_SYSTEM",
       "name": "System File Access",
-      "pattern": "(?=(?:fs\\.read|readFileSync|readFile)\\s*\\()(?<!(?:fs\\.read|readFileSync|readFile)\\s*\\([^)]*?)(?:fs\\.read|readFileSync|readFile)\\s*\\([^)]*(?:etc\\/passwd|etc\\/shadow|\\.bash_history|\\.zsh_history)",
+      "pattern": "(?=(?:fs\\.read|readFileSync|readFile)\\s*\\()(?<!(?:fs\\.read|readFileSync|readFile)\\s*\\([^)\\n]*?)(?:(?=(?:fs\\.read|readFileSync|readFile)\\s*\\([^)\\n]*(?:etc\\/passwd|etc\\/shadow|\\.bash_history|\\.zsh_history))(?<!(?:(?:(?:^|\\n)[ \\t]*(?:\\/?\\*|\\/\\/|#)|[ \\t](?:\\/\\/|#))|(?:fs\\.read|readFileSync|readFile)\\s*\\((?:(?!(?:etc\\/passwd|etc\\/shadow|\\.bash_history|\\.zsh_history))[^)\\n])*(?:etc\\/passwd|etc\\/shadow|\\.bash_history|\\.zsh_history))[^\\n]*?)(?:fs\\.read|readFileSync|readFile)\\s*\\([^)\\n]*(?:etc\\/passwd|etc\\/shadow|\\.bash_history|\\.zsh_history)|(?=(?:fs\\.read|readFileSync|readFile)\\s*\\([^)\\n]*\\n)(?<!(?:(?:^|\\n)[ \\t]*(?:\\/?\\*|\\/\\/|#)|[ \\t](?:\\/\\/|#))[^\\n]*?)(?<!(?<!(?:(?:(?:^|\\n)[ \\t]*(?:\\/?\\*|\\/\\/|#)|[ \\t](?:\\/\\/|#))|(?:fs\\.read|readFileSync|readFile)\\s*\\([^)\\n]*)[^\\n]*?)(?:fs\\.read|readFileSync|readFile)\\s*\\([^)]*?)(?:fs\\.read|readFileSync|readFile)\\s*\\([^)\\n]*\\n[^)]*(?:etc\\/passwd|etc\\/shadow|\\.bash_history|\\.zsh_history))",
       "description": "Reads /etc/passwd, /etc/shadow, or shell history files",
       "tags": [
         "file-access",
