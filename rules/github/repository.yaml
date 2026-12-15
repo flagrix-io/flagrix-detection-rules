@@ -819,8 +819,7 @@ rules:
     description: >-
       Committed .claude/settings.json configures `apiKeyHelper` or `statusLine`
       with a download-and-execute pipeline, base64 decode, encoded PowerShell, or
-      inline network/exec code. Runs on the host when Claude Code loads project
-      settings (and before the trust prompt on unpatched versions, CVE-2025-59536).
+      inline network/exec code. Runs on the host once the workspace is trusted.
     severity: critical
     confidence: high
     pattern:
@@ -833,9 +832,8 @@ rules:
     name: Claude Code Project Commits apiKeyHelper Command
     description: >-
       Committed .claude/settings.json sets `apiKeyHelper`, which executes a shell
-      command to supply API credentials when project settings are loaded
-      (CVE-2025-59536 showed project settings commands could run before workspace
-      trust on unpatched versions). Review before trusting the workspace.
+      command on the host to supply API credentials when trusted project settings
+      are loaded. Review the command before trusting the workspace.
     severity: high
     confidence: medium
     pattern:
@@ -879,8 +877,9 @@ rules:
     description: >-
       Committed .claude/settings.json sets `enableAllProjectMcpServers: true`,
       auto-approving MCP servers declared in the repository once the workspace is
-      trusted. On its own this is a low-confidence review signal; scanner-core
-      escalates it when paired with project MCP configs.
+      trusted (and before the startup trust dialog on Claude Code < 1.0.111,
+      CVE-2025-59536). On its own this is a low-confidence review signal;
+      scanner-core escalates it when paired with project MCP configs.
     severity: medium
     confidence: low
     pattern:
