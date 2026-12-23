@@ -259,7 +259,6 @@ const PROFILE_FIELD_MAP: Record<string, string> = {
   follower_following_ratio: "followerFollowingRatio",
   owned_repos_count: "ownedReposCount",
   total_stars: "totalStars",
-  recent_event_count_90d: "recentEventCount",
   very_recent_event_count_30d: "veryRecentEventCount",
   has_profile_photo: "hasProfilePhoto",
   is_profile_complete: "isProfileComplete",

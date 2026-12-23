@@ -1,6 +1,6 @@
 {
   "name": "@flagrix/detection-rules",
-  "version": "2026.12.15.001",
+  "version": "2026.12.23.001",
   "description": "Community-maintained threat detection rules for Flagrix — identifying malicious code, scam patterns, and supply chain attacks",
   "license": "MIT",
   "repository": {
@@ -10,7 +10,7 @@
   "scripts": {
     "build": "tsx scripts/build.ts",
     "validate": "tsx scripts/validate.ts",
-    "test": "tsx tests/test-git-config-rules.ts && tsx tests/test-linear-rules.ts && tsx tests/test-validate.ts && node scripts/regex-timing.mjs",
+    "test": "tsx tests/test-git-config-rules.ts && tsx tests/test-linear-rules.ts && tsx tests/test-validate.ts && tsx tests/test-profile-activity.ts && node scripts/regex-timing.mjs",
     "timing": "node scripts/regex-timing.mjs",
     "build:osv": "tsx scripts/build-osv-feed.ts"
   },
